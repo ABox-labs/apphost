@@ -4,9 +4,9 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The core libraries have one version (ABox-labs/core). -->
-    <PackageVersion Include="ABox.Messages" Version="0.1.0-preview.1" />
-    <PackageVersion Include="ABox.Serialization" Version="0.1.0-preview.1" />
-    <PackageVersion Include="ABox.TypeScan" Version="0.1.0-preview.1" />
+    <PackageVersion Include="ABox.Messages" Version="0.1.0-preview.2" />
+    <PackageVersion Include="ABox.Serialization" Version="0.1.0-preview.2" />
+    <PackageVersion Include="ABox.TypeScan" Version="0.1.0-preview.2" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
