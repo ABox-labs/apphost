@@ -3,7 +3,7 @@
 A host-agnostic entry point for .NET apps and libraries. Select a host (console, pipe, web, MCP, or local in code), bind the operations, and run. The library does not change.
 
 - [Domain model](docs/model.md): the concepts and their rules
-- [Operations](docs/operations.md): how a library, a descriptor or a command becomes an operation
+- [Operations](docs/operations.md): how a method or a command becomes an operation
 
 ## Use
 
@@ -21,7 +21,7 @@ An app is one project: a project file, a manifest and one line of code. The SDK 
 ```json
 {
   "hosts": ["Console", "Web"],
-  "expose": { "calc": "Calculator.Core.Calculator" }
+  "discovery": { "methods": { "calc": "Calculator.Core.Calculator" } }
 }
 ```
 
@@ -31,7 +31,7 @@ using ABox.AppHost;
 return await AppBuilder.Create(args).Run();
 ```
 
-Each public method of an exposed type is an operation. The same artifact runs on each host of the manifest:
+Each public method of the type is an operation. The same artifact runs on each host of the manifest:
 
 ```bash
 APPHOST_HOST=console dotnet Calculator.dll calc add --a 2 --b 3     # 5
@@ -42,7 +42,9 @@ APPHOST_HOST=web dotnet Calculator.dll --urls http://localhost:5080 # POST /api/
 |---|---|---|
 | Default | The manifest and one line | `samples/Calculator/Default` |
 | Minimal | The same, plus one change to the builder | `samples/Calculator/Minimal` |
-| Full | Your `App` class, descriptors and stages | `samples/Calculator/Full` |
+| Full | Your `App` class, a provider and stages | `samples/Calculator/Full` |
+
+`samples/Cases` has one small sample for each discovery. [Operations](docs/operations.md) shows which one to use.
 
 ## Wrap a library
 
@@ -57,7 +59,7 @@ A library can stay free of AppHost. Add the SDK `ABox.AppHost.Wrapper` and an `a
 </Project>
 ```
 
-The build of the library writes an app project in `obj/host/` and builds it. The library gets no reference to AppHost, and its commands need no `scan` entry. Run it from the library project:
+The build of the library writes an app project in `obj/host/` and builds it. The library gets no reference to AppHost. Run it from the library project:
 
 ```bash
 APPHOST_HOST=console dotnet run --project Calculator -- calc add --a 2 --b 3
@@ -81,11 +83,18 @@ The SDK reads the `hosts` list and adds the packages. The source generator reads
 
 | Key | Meaning |
 |---|---|
+| `hostedApp` | The folder of the app project. Without it: the folder of the manifest |
 | `hosts` | The hosts of the artifact. Without it: each host that the project references |
 | `setup` | The method that adds the services |
-| `expose` | Group name and type: each public method is an operation |
-| `descriptors` | Classes that describe operations in code |
-| `scan` | Assemblies with commands, handlers and stages |
+| `discovery` | How AppHost finds the operations. Without it: the commands of `ABox.Messages` |
+
+`discovery` has one key at most:
+
+```json
+{ "discovery": { "groupRoot": "PingPong.Features" } }
+{ "discovery": { "methods": { "price": ["Shop.Prices.Total"] } } }
+{ "discovery": { "provider": "Shop.Operations.All" } }
+```
 
 A library adds its services in a method of its own. It knows only the .NET interface:
 

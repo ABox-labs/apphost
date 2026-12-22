@@ -1,7 +1,7 @@
 namespace ABox.AppHost;
 
 sealed class RoutingChannel(AppHost host) : IOperationChannel {
-    public IReadOnlyList<OperationInfo> Operations => host.OperationList();
+    public IReadOnlyList<OperationInfo> Operations => host.Catalog?.Operations ?? [];
 
     public Result<OperationInfo> Find(string name) {
         var operations = Operations;

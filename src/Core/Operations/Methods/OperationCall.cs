@@ -1,6 +1,6 @@
 namespace ABox.AppHost;
 
-// The message of a descriptor operation: the bound plan and its values. It goes through the bus like any message,
+// The message of an operation that calls a method: the bound plan and its values. It goes through the bus like any message,
 // so the pipeline stages run on it.
 public sealed class OperationCall : IMessage<object?> {
     internal OperationCall(BoundOperation operation, object?[] arguments) {

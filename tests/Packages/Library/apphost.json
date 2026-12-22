@@ -1,5 +1,5 @@
 {
   "hosts": ["Console", "Pipe"],
   "setup": "Lib.Setup.AddLib",
-  "expose": { "greet": "Lib.Greeter" }
+  "discovery": { "groupRoot": "Lib.Features" }
 }

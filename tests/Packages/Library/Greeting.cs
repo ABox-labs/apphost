@@ -24,6 +24,13 @@ public sealed class WelcomeHandler(Words words) : IHandler<Welcome, Welcomed> {
 
 public sealed record Words(string Hello);
 
+// The provider that the manifest names. It uses only .NET types.
+public static class Operations {
+    public static IReadOnlyDictionary<string, Delegate> All() => new Dictionary<string, Delegate> {
+        ["greet/bye"] = (Words words, string name) => $"{words.Hello} and bye {name}",
+    };
+}
+
 public static class Setup {
     public static IServiceCollection AddLib(this IServiceCollection services) => services.AddSingleton(new Words("Hello"));
 }

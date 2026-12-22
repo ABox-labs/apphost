@@ -25,59 +25,54 @@ public abstract partial class AppHost {
         BuildProvider(services, container);
 
     internal void Begin(IServiceProvider provider, IApp app) {
-        // Out of the lock: the converters run the descriptor code of the app, and the checks of each bus.
-        IReadOnlyList<IOperationConverter> found = [.. provider.GetServices<IOperationConverter>()];
+        // Out of the lock: the catalog runs the provider code of the app, and the checks of each bus.
+        var found = provider.GetRequiredService<OperationCatalog>();
         provider.GetService<Pipelines>()?.CheckStart();
-        foreach (var gateway in found.OfType<GatewayConverter>()) {
+        foreach (var gateway in provider.GetServices<Gateway>()) {
             gateway.CheckStart();
         }
         lock (gate) {
             services = provider;
-            converters = found;
+            catalog = found;
             running = true;
         }
         Start(app);
     }
 
-    internal IReadOnlyList<OperationInfo> OperationList() =>
-        [.. Converters.SelectMany(c => c.Operations).OrderBy(o => o.Name, StringComparer.Ordinal)];
-
     internal async Task<IMessageResult> RouteAsync(object message, CancellationToken ct, IServiceProvider? scope) {
         ArgumentNullException.ThrowIfNull(message);
         IServiceProvider root;
-        IReadOnlyList<IOperationConverter> convert;
+        OperationCatalog operations;
         lock (gate) {
-            if (!running || services is null) {
+            if (!running || services is null || catalog is null) {
                 return (Result<Unit>)Errors.Of(Errors.NotRunning, $"{GetType().Name} does not run.");
             }
             root = services;
-            convert = converters;
+            operations = catalog;
             sends++;
             noSends.Reset();
         }
         try {
             SendFlow.Enter();
-            IOperationConverter? owner;
+            Gateway? gateway;
             if (message is Operation operation) {
-                var converted = Convert(convert, operation);
-                if (converted.Error is { } error) {
-                    return (Result<Unit>)error;
+                var found = operations.Find(operation.Name);
+                if (found.Error is { } unknown) {
+                    return (Result<Unit>)unknown;
                 }
-                (message, owner) = converted.Value;
+                var made = found.Value.ToMessage(operation.Values);
+                if (made.Error is { } invalid) {
+                    return (Result<Unit>)invalid;
+                }
+                (message, gateway) = (made.Value, found.Value.Gateway);
+            } else if (operations.Of(message.GetType()) is { } entry) {
+                gateway = entry.Gateway;
             } else {
-                var accepting = convert.Where(c => c.Accepts(message.GetType())).ToList();
-                if (accepting.Count == 0) {
-                    return (Result<Unit>)Errors.Of(Errors.NotExposed,
-                        $"The app does not expose {message.GetType().Name}. A send needs a message that a converter accepts.");
-                }
-                if (accepting.Count > 1) {
-                    return (Result<Unit>)Errors.Of(Errors.Ambiguous,
-                        $"Two converters accept {message.GetType().Name}: {string.Join(", ", accepting.Select(c => c.GetType().Name))}.");
-                }
-                owner = accepting[0];
+                return (Result<Unit>)Errors.Of(Errors.NotExposed,
+                    $"The app does not expose {message.GetType().Name}. A send needs the command of an operation.");
             }
-            if (owner is IMessageDispatcher dispatcher) {
-                return await dispatcher.DispatchAsync(message, ct).ConfigureAwait(false);
+            if (gateway is not null) {
+                return await gateway.SendAsync(message, ct).ConfigureAwait(false);
             }
             if (scope is not null) {
                 return await BusSends.PublishAsync(scope, message, ct).ConfigureAwait(false);
@@ -91,30 +86,5 @@ public abstract partial class AppHost {
                 }
             }
         }
-    }
-
-    // The one name lookup over all converters: the full name, or a short name that one operation has.
-    // The converter that has the name gets the operation with its full name.
-    static Result<(object Message, IOperationConverter Owner)> Convert(IReadOnlyList<IOperationConverter> converters, Operation operation) {
-        if (converters.Count == 0) {
-            return Errors.Of(Errors.NotExposed, "The app has no operation converter.");
-        }
-        var owners = converters
-            .SelectMany(c => c.Operations.Select(o => (Name: o.Name, Converter: c)))
-            .GroupBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-        var name = OperationNames.Find(owners.Keys, operation.Name);
-        if (name.Error is { } notFound) {
-            return notFound;
-        }
-        var found = owners[name.Value];
-        if (found.Select(f => f.Converter).Distinct().Count() > 1) {
-            return Errors.Of(Errors.Ambiguous, $"Two converters have the operation '{name.Value}'. Give one of them another name.");
-        }
-        var converted = found[0].Converter.Convert(operation with { Name = found[0].Name });
-        if (converted.Error is { } error) {
-            return error;
-        }
-        return (converted.Value, found[0].Converter);
     }
 }

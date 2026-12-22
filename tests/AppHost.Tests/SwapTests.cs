@@ -43,7 +43,7 @@ public class SwapTests {
         using var http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());
-        Assert.That(await http.GetStringAsync("/api/tests/ping?name=bo"), Is.EqualTo("""{"text":"pong bo"}"""));
+        Assert.That(await http.GetStringAsync("/api/ping?name=bo"), Is.EqualTo("""{"text":"pong bo"}"""));
     }
 
     [Test]
@@ -64,41 +64,16 @@ public class SwapTests {
     }
 
     [Test]
-    public async Task The_app_can_add_a_converter_of_its_own() {
-        await using var app = ProbeApp.On(new LocalHost())
-            .WithServices(services => services.AddSingleton<IOperationConverter, PingConverter>())
-            .Run();
+    public async Task The_app_can_remove_the_default_provider() {
+        await using var app = ProbeApp.On(new LocalHost()).WithStep(app => app.WithoutMessageIntegration()).Run();
 
-        var result = await app.SendAsync(Operation.Of("anything", ("name", "bo")));
-
-        Assert.That(result.Value, Is.EqualTo(new Pong("pong bo")));
-    }
-
-    [Test]
-    public async Task A_typed_send_that_two_converters_accept_is_ambiguous() {
-        await using var app = ProbeApp.On(new LocalHost())
-            .WithServices(services => services.AddSingleton<IOperationConverter, PingConverter>())
-            .Run();
-
-        var result = await app.SendAsync((object)new Ping("bo"));
-
-        Assert.That(result.Error?.Code, Is.EqualTo(Errors.Ambiguous));
-    }
-
-    [Test]
-    public async Task The_app_can_remove_a_default_strategy() {
-        await using var noMessages = ProbeApp.On(new LocalHost()).WithStep(app => app.WithoutMessageIntegration()).Run();
-        await using var noDescriptors = ProbeApp.On(new LocalHost()).WithStep(app => app.WithoutDescriptors()).Run();
-
-        var ping = await noMessages.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
-        var add = await noMessages.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
-        var noAdd = await noDescriptors.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
-        var pong = await noDescriptors.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
+        var ping = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
+        var typed = await app.SendAsync((object)new Ping("bo"));
+        var add = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
 
         Assert.That(ping.Error?.Code, Is.EqualTo(Errors.NotFound));
+        Assert.That(typed.Error?.Code, Is.EqualTo(Errors.NotExposed));
         Assert.That(add.Value, Is.EqualTo(3d));
-        Assert.That(noAdd.Error?.Code, Is.EqualTo(Errors.NotFound));
-        Assert.That(pong.Value, Is.EqualTo(new Pong("pong bo")));
     }
 
     [Test]
@@ -109,8 +84,8 @@ public class SwapTests {
             .ScanTypes(typeof(Ping).Assembly)
             .Run();
 
-        var missing = await other.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
-        var found = await both.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
+        var missing = await other.SendAsync(Operation.Of("ping", ("name", "bo")));
+        var found = await both.SendAsync(Operation.Of("ping", ("name", "bo")));
 
         Assert.That(missing.Error?.Code, Is.EqualTo(Errors.NotFound));
         Assert.That(found.Value, Is.EqualTo(new Pong("pong bo")));
@@ -142,14 +117,6 @@ public class SwapTests {
         }
 
         public Task<IMessageResult> SendIn(IServiceProvider scope, Operation operation) => Channel.SendAsync(operation, default, scope);
-    }
-
-    sealed class PingConverter : IOperationConverter {
-        public IReadOnlyList<OperationInfo> Operations { get; } = [new("anything", null, [], typeof(Pong))];
-
-        public bool Accepts(Type message) => message == typeof(Ping);
-
-        public Result<object> Convert(Operation operation) => new Ping(operation.Values["name"]!.GetValue<string>());
     }
 
     // The type scan finds each stage of the test assembly, so it runs in each app of the tests. A stage acts only

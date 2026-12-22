@@ -18,10 +18,14 @@ public class MessageTests {
         Assert.That(pong.Value, Is.EqualTo(new Pong("pong ann")));
     }
 
-    [TestCase("tests/ping")]
-    [TestCase("ping")]
-    public async Task Local_sends_the_command_by_its_key(string key) {
-        await using var app = ProbeApp.On(new LocalHost()).Run();
+    [TestCase(null, "ping")]
+    [TestCase("ABox.AppHost", "tests/ping")]
+    [TestCase("ABox.AppHost", "ping")]
+    [TestCase("ABox.AppHost.Tests", "ping")]
+    [TestCase("ABox.App", "ping")]
+    public async Task The_group_is_the_first_part_below_the_group_root(string? root, string key) {
+        var builder = ProbeApp.On(new LocalHost());
+        await using var app = (root is null ? builder : builder.UseGroupRoot(root)).Run();
 
         var result = await app.SendAsync(Operation.Of(key, ("name", "bo")));
 
@@ -32,7 +36,7 @@ public class MessageTests {
     public async Task Console_runs_the_command() {
         var output = new StringWriter();
 
-        var exit = await AppBuilder<ProbeApp>.WithHost(new ConsoleHost(output, new StringWriter()), ["tests", "ping", "--name", "bo"])
+        var exit = await AppBuilder<ProbeApp>.WithHost(new ConsoleHost(output, new StringWriter()), ["ping", "--name", "bo"])
             .Run().Completion.WaitAsync(Wait);
 
         Assert.That(exit, Is.EqualTo(0));
@@ -56,8 +60,8 @@ public class MessageTests {
         await using var app = AppBuilder<ProbeApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"]).Run();
         using var http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
-        var pong = await http.GetAsync("/api/tests/ping?name=bo");
-        var missing = await http.GetAsync("/api/tests/ping");
+        var pong = await http.GetAsync("/api/ping?name=bo");
+        var missing = await http.GetAsync("/api/ping");
 
         Assert.That((await pong.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("text").GetString(), Is.EqualTo("pong bo"));
         Assert.That(missing.StatusCode, Is.EqualTo(System.Net.HttpStatusCode.BadRequest), await missing.Content.ReadAsStringAsync());

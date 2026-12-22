@@ -1,6 +1,6 @@
 namespace ABox.AppHost;
 
-// Optional marks for Expose<T>. [Operations] gives the group when the Expose call gives none. If T has [Operation]
+// Optional marks for Expose. [Operations] gives the group when the Expose call gives none. If T has [Operation]
 // methods, only those are operations, with the name, description and effect of the attribute.
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class OperationsAttribute(string group) : Attribute {

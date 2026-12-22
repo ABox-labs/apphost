@@ -1,13 +1,13 @@
 namespace ABox.AppHost.Tests;
 
 using Calculator.Full;
-using Microsoft.Extensions.DependencyInjection;
 
 public class MetadataTests {
     [Test]
     public async Task The_catalog_has_the_values_but_not_the_services() {
-        await using var app = ProbeApp.On(new LocalHost()).Run();
-        var operations = app.Provider.GetServices<IOperationConverter>().SelectMany(c => c.Operations).ToList();
+        var host = new ExposeTests.ListHost();
+        await using var app = ProbeApp.On(host).Run();
+        var operations = host.Operations;
 
         var add = operations.Single(o => o.Name == "calc/add");
         var notes = operations.Single(o => o.Name == "notes/add");
@@ -21,10 +21,11 @@ public class MetadataTests {
 
     [Test]
     public async Task A_command_gives_its_key_values_description_and_result() {
-        await using var app = ProbeApp.On(new LocalHost()).Run();
-        var operations = app.Provider.GetServices<IOperationConverter>().SelectMany(c => c.Operations).ToList();
+        var host = new ExposeTests.ListHost();
+        await using var app = ProbeApp.On(host).Run();
+        var operations = host.Operations;
 
-        var ping = operations.Single(o => o.Name == "tests/ping");
+        var ping = operations.Single(o => o.Name == "ping");
 
         Assert.That(ping.Description, Is.EqualTo("Answers with pong and the name."));
         Assert.That(ping.Parameters.Select(p => (p.Name, p.Required)), Is.EqualTo(new[] { ("Name", true) }));
@@ -52,6 +53,7 @@ public class MetadataTests {
         Assert.That(OperationNames.Tool(name), Is.EqualTo(tool));
         Assert.That(OperationNames.Of("Notes", "AddTag"), Is.EqualTo("notes/add-tag"));
         Assert.That(OperationNames.Of("HTTPClient", "GetAll"), Is.EqualTo("http-client/get-all"));
+        Assert.That(OperationNames.Of(null, "GetAll"), Is.EqualTo("get-all"));
     }
 
     [Test]
