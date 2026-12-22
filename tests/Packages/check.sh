@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packs AppHost into artifacts/feed, then builds small apps that use only these packages, and runs them.
-# The apps: with the SDK, with the SDK and central package versions, and without the SDK.
+# The apps: with the SDK, with the SDK and central package versions, without the SDK, and the wrapper of a library.
 # Usage: tests/Packages/check.sh [version]
 set -euo pipefail
 
@@ -11,7 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 rm -rf "$feed"
-for project in "$root"/src/{Core,Sdk}/*.csproj "$root"/src/Hosts/*/*.csproj; do
+for project in "$root"/src/{Core,Sdk,Wrapper}/*.csproj "$root"/src/Hosts/*/*.csproj; do
   dotnet pack "$project" -c Release -o "$feed" -p:Version="$version"
 done
 
@@ -22,7 +22,7 @@ unset RestoreConfigFile
 cd "$work"
 dotnet nuget add source "$feed" --name apphost --configfile nuget.config
 sed -i 's|<packageSourceMapping>|&<packageSource key="apphost"><package pattern="ABox.AppHost*" /></packageSource>|' nuget.config
-echo "{ \"msbuild-sdks\": { \"ABox.AppHost.Sdk\": \"$version\" } }" > global.json
+echo "{ \"msbuild-sdks\": { \"ABox.AppHost.Sdk\": \"$version\", \"ABox.AppHost.Wrapper\": \"$version\" } }" > global.json
 export NUGET_PACKAGES="$work/packages"
 
 fail() {
@@ -80,5 +80,18 @@ app no-setup WithSdk.csproj
 sed -i 's/Setup.AddApp/Setup.AddNothing/' no-setup/apphost.json
 if output=$(dotnet build no-setup); then fail "A setup that does not exist gave no error."; fi
 [[ "$output" == *APPHOST007* ]] || fail "$output"
+
+# The library Lib does not reference AppHost. Its build makes the app that runs it.
+cp -r "$root/tests/Packages/Library" library
+dotnet build library/Lib.csproj
+output=$(dotnet run --no-build --project library/Lib.csproj -- greet hello --name Ann) && fail "Two hosts and no APPHOST_HOST gave no error."
+export APPHOST_HOST=console
+output=$(dotnet run --no-build --project library/Lib.csproj -- greet hello --name Ann)
+[ "$output" = "Hello Ann" ] || fail "library, expose: $output"
+output=$(dotnet run --no-build --project library/Lib.csproj -- lib welcome --name Bo)
+[[ "$output" == *'"text": "Hello Bo"'* ]] || fail "library, command: $output"
+unset APPHOST_HOST
+if grep -q AppHost library/bin/Debug/net10.0/Lib.deps.json; then fail "The library depends on AppHost."; fi
+[ ! -f library/bin/Debug/net10.0/ABox.AppHost.dll ] || fail "The output of the library has AppHost."
 
 echo "The packages work."

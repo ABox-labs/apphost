@@ -8,5 +8,7 @@
   <ItemGroup>
     <AdditionalFiles Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
     <CompilerVisibleProperty Include="AppHostTargetList" />
+    <!-- The library that a generated wrapper runs. -->
+    <CompilerVisibleProperty Include="AppHostLibrary" />
   </ItemGroup>
 </Project>

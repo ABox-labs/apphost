@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 namespace ABox.AppHost.Generators;
@@ -41,15 +42,19 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
             .Collect();
         // The build property AppHostTargets (for example -p:AppHostTargets=Console at publish) wins over "hosts".
         // The build gives it as AppHostTargetList, with commas: a semicolon starts a comment in .editorconfig.
-        var targets = context.AnalyzerConfigOptionsProvider.Select((options, _) =>
-            options.GlobalOptions.TryGetValue("build_property.AppHostTargetList", out var value) ? value : "");
-        context.RegisterSourceOutput(manifests.Combine(targets).Combine(context.CompilationProvider), (output, input) => {
-            var ((files, targetList), compilation) = input;
-            if (files.Length > 0) Write(output, files[0].Path, files[0].Text, targetList, compilation);
+        // AppHostLibrary is the library of a generated wrapper. The composition scans it, as an entry of "scan".
+        var properties = context.AnalyzerConfigOptionsProvider.Select((options, _) =>
+            (Targets: Property(options.GlobalOptions, "AppHostTargetList"), Library: Property(options.GlobalOptions, "AppHostLibrary")));
+        context.RegisterSourceOutput(manifests.Combine(properties).Combine(context.CompilationProvider), (output, input) => {
+            var ((files, build), compilation) = input;
+            if (files.Length > 0) Write(output, files[0].Path, files[0].Text, build.Targets, build.Library, compilation);
         });
     }
 
-    static void Write(SourceProductionContext output, string path, string text, string targets, Compilation compilation) {
+    static string Property(AnalyzerConfigOptions options, string name) =>
+        options.TryGetValue("build_property." + name, out var value) ? value : "";
+
+    static void Write(SourceProductionContext output, string path, string text, string targets, string library, Compilation compilation) {
         Manifest manifest;
         try {
             manifest = Manifest.Read(text);
@@ -65,7 +70,7 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         foreach (var name in manifest.Descriptors) {
             if (Type(output, compilation, name, "descriptors", path) is { } type) compose.Add($"app.AddDescriptor<{Display(type)}>();");
         }
-        foreach (var name in manifest.Scan) {
+        foreach (var name in library.Length == 0 ? manifest.Scan : manifest.Scan.Append(library).Distinct()) {
             compose.Add($"app.ScanTypes(global::System.Reflection.Assembly.Load({Literal(name)}));");
         }
         foreach (var pair in manifest.Expose) {

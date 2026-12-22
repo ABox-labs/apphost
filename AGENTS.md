@@ -27,6 +27,7 @@ Read `README.md`, then `docs/model.md`. The code uses only the names of the mode
 | `src/Hosts/<Name>/` | Package `ABox.AppHost.<Name>`: one host |
 | `src/Generators/` | The source generator, in the package `ABox.AppHost` |
 | `src/Sdk/` | The MSBuild SDK, package `ABox.AppHost.Sdk`. The samples use its `Hosts.targets` |
+| `src/Wrapper/` | The MSBuild SDK of a library, package `ABox.AppHost.Wrapper`: it writes the wrapper app |
 | `samples/Calculator/` | One library (`Core/`) and three apps |
 | `tests/AppHost.Tests/` | One test class for each concern |
 | `tests/Packages/` | Apps that use only the packages |

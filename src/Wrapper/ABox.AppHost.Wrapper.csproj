@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An MSBuild SDK for a library. It adds no reference, so the library does not depend on AppHost. -->
+  <PropertyGroup>
+    <Description>The wrapper of AppHost: the build of a library makes an app that runs the library on the hosts of apphost.json.</Description>
+    <PackageType>MSBuildSdk</PackageType>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- The package has no DLL. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="**" />
+    <None Include="Sdk/*" Pack="true" PackagePath="Sdk" />
+  </ItemGroup>
+
+  <!-- Writes the version of the SDK that the wrapper uses: all packages have the same version. -->
+  <Target Name="WriteVersionFile" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <_VersionFile>$(IntermediateOutputPath)Version.props</_VersionFile>
+      <_VersionText><![CDATA[<Project>
+  <PropertyGroup>
+    <AppHostVersion>$(PackageVersion)</AppHostVersion>
+  </PropertyGroup>
+</Project>]]></_VersionText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_VersionFile)" Lines="$(_VersionText)" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(_VersionFile)" Pack="true" PackagePath="Sdk/Version.props" />
+    </ItemGroup>
+  </Target>
+</Project>
