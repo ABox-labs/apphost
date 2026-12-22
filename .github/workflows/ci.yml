@@ -7,11 +7,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
-
-# The core libraries come from GitHub Packages (nuget.config).
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   test:

@@ -7,7 +7,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/ABox-labs/apphost</RepositoryUrl>
-    <!-- GitHub Packages has no symbol server, so the symbols are in the DLL. -->
+    <!-- The symbols are in the DLL, so a debugger needs no symbol server. -->
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
