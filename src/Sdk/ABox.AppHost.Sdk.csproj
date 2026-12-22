@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An MSBuild SDK, not a normal package: restore ignores the references that a normal package adds. -->
+  <PropertyGroup>
+    <Description>The MSBuild SDK of AppHost: it adds the host packages of apphost.json to an app.</Description>
+    <PackageType>MSBuildSdk</PackageType>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- The package has no DLL. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="**" />
+    <None Include="Sdk/*" Pack="true" PackagePath="Sdk" />
+  </ItemGroup>
+
+  <!-- Writes what the SDK must know: its version, and the hosts of this repository (each folder of src/Hosts). -->
+  <Target Name="WritePackagesFile" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <_Host Include="../Hosts/*/*.csproj" />
+      <_HostName Include="@(_Host->'%(Filename)'->Replace('ABox.AppHost.', ''))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_PackagesFile>$(IntermediateOutputPath)Packages.props</_PackagesFile>
+      <_PackagesText><![CDATA[<Project>
+  <PropertyGroup>
+    <AppHostVersion>$(PackageVersion)</AppHostVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <_AppHostPackagedHost Include="@(_HostName)" />
+  </ItemGroup>
+</Project>]]></_PackagesText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_PackagesFile)" Lines="$(_PackagesText.Replace(';', '%3B'))" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(_PackagesFile)" Pack="true" PackagePath="Sdk/Packages.props" />
+    </ItemGroup>
+  </Target>
+</Project>
