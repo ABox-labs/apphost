@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Gives the items AppHostTarget: the hosts to put in the artifact, from the "hosts" list of apphost.json.
+    A publish can override the list: -p:AppHostTargets=Console
+    MSBuild reads the list at evaluation, because restore must see the references. It has no JSON reader for that,
+    so a regular expression reads this one list. The source generator reads the full manifest.
+  -->
+  <PropertyGroup>
+    <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
+    <_AppHostJson Condition="Exists('$(AppHostManifest)')">$([System.IO.File]::ReadAllText('$(AppHostManifest)'))</_AppHostJson>
+    <_AppHostList>$(AppHostTargets)</_AppHostList>
+    <_AppHostList Condition="'$(_AppHostList)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_AppHostJson)', '(?s)"hosts"\s*:\s*\[([^\]]*)\]').Groups[1].Value)</_AppHostList>
+    <_AppHostList>$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostList)', '[\s"]', '').Replace(',', ';'))))</_AppHostList>
+  </PropertyGroup>
+  <ItemGroup>
+    <AppHostTarget Include="$(_AppHostList)" />
+  </ItemGroup>
+</Project>

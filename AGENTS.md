@@ -26,9 +26,10 @@ Read `README.md`, then `docs/model.md`. The code uses only the names of the mode
 | `src/Core/` | Package `ABox.AppHost`: `Apps/`, `Builder/`, `Hosting/`, `Operations/`, `build/` |
 | `src/Hosts/<Name>/` | Package `ABox.AppHost.<Name>`: one host |
 | `src/Generators/` | The source generator, in the package `ABox.AppHost` |
+| `src/Sdk/` | The MSBuild SDK, package `ABox.AppHost.Sdk`. The samples use its `Hosts.targets` |
 | `samples/Calculator/` | One library (`Core/`) and three apps |
 | `tests/AppHost.Tests/` | One test class for each concern |
-| `tests/Packages/` | An app that uses only the packages |
+| `tests/Packages/` | Apps that use only the packages |
 
 Do not name a source folder `Build/`: on Windows and macOS it is the same folder as `build/`.
 

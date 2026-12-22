@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Core/ABox.AppHost.csproj" />
     <Project Path="src/Generators/ABox.AppHost.Generators.csproj" />
+    <Project Path="src/Sdk/ABox.AppHost.Sdk.csproj" />
   </Folder>
   <Folder Name="/src/Hosts/">
     <Project Path="src/Hosts/Console/ABox.AppHost.Console.csproj" />
