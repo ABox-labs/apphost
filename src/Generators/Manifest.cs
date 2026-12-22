@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace ABox.AppHost.Generators;
 
 // The manifest apphost.json: the hosts in the artifact and the composition of the app.
 sealed class Manifest {
+    static readonly string[] Keys = ["hosts", "setup", "expose", "descriptors", "scan"];
+
     public IReadOnlyList<string>? Hosts { get; private set; }
-    public IReadOnlyList<string> Services { get; private set; } = [];
+    public string? Setup { get; private set; }
     public IReadOnlyList<string> Descriptors { get; private set; } = [];
     public IReadOnlyList<string> Scan { get; private set; } = [];
     public IReadOnlyList<KeyValuePair<string, string>> Expose { get; private set; } = [];
@@ -18,9 +21,13 @@ sealed class Manifest {
         if (new JsonReader(text).ReadDocument() is not Dictionary<string, object?> root) {
             throw new FormatException("The manifest must be a JSON object.");
         }
+        // A key that nothing reads is an error, so that no part of the manifest is ignored.
+        if (root.Keys.FirstOrDefault(key => key != "$schema" && !Keys.Contains(key)) is { } unknown) {
+            throw new FormatException($"The key \"{unknown}\" is not known. The keys are: {string.Join(", ", Keys)}.");
+        }
         return new Manifest {
             Hosts = root.TryGetValue("hosts", out var hosts) ? Strings(hosts, "hosts") : null,
-            Services = root.TryGetValue("services", out var services) ? Strings(services, "services") : [],
+            Setup = root.TryGetValue("setup", out var setup) ? setup as string ?? throw new FormatException("\"setup\" must be a string.") : null,
             Descriptors = root.TryGetValue("descriptors", out var descriptors) ? Strings(descriptors, "descriptors") : [],
             Scan = root.TryGetValue("scan", out var scan) ? Strings(scan, "scan") : [],
             Expose = root.TryGetValue("expose", out var expose) ? Pairs(expose, "expose") : [],

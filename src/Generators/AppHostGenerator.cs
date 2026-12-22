@@ -11,12 +11,14 @@ namespace ABox.AppHost.Generators;
 
 // Writes AppHostRegistration.g.cs for a project with apphost.json:
 // - the hosts: each public, concrete AppHost subclass in the referenced host assemblies, filtered by "hosts";
-// - the composition: "services", "descriptors", "scan" and "expose", as typed calls.
+// - the composition: "descriptors", "scan" and "expose", as typed calls;
+// - the services: the call of the "setup" method.
 // A new host needs no change here: it is a subclass of AppHost.
 [Generator(LanguageNames.CSharp)]
 public sealed class AppHostGenerator : IIncrementalGenerator {
     const string ManifestName = "apphost.json";
     const string HostBase = "ABox.AppHost.AppHost";
+    const string ServicesType = "Microsoft.Extensions.DependencyInjection.IServiceCollection";
 
     static readonly DiagnosticDescriptor NotValid = Rule("APPHOST001", "The manifest is not valid", "{0}: {1}");
     static readonly DiagnosticDescriptor NoHost = Rule("APPHOST002", "A host is not referenced",
@@ -28,6 +30,9 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         "The host {0} needs a public constructor with no required parameter. Each public, concrete AppHost subclass is a host; it reads its command line in Configure(string[] args).");
     static readonly DiagnosticDescriptor NoHosts = Rule("APPHOST004", "No host",
         "{0} selects no host. Reference a host project or package, for example ABox.AppHost.Console.");
+
+    static readonly DiagnosticDescriptor NoSetup = Rule("APPHOST007", "The setup method is not found",
+        "The setup '{0}' of {1} is not found. Give the full name of a static method with one parameter, IServiceCollection, for example Shop.Setup.AddShop.");
 
     public void Initialize(IncrementalGeneratorInitializationContext context) {
         var manifests = context.AdditionalTextsProvider
@@ -55,18 +60,16 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         var listed = targets.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(name => name.Trim()).ToList();
         var hosts = SelectHosts(output, path, listed.Count > 0 ? listed : manifest.Hosts, ReferencedHosts(output, compilation));
         var compose = new List<string>();
-        foreach (var name in manifest.Services) {
-            if (Type(output, compilation, name, "services", path) is { } type)
-                compose.Add($"global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<{type}>(app.Services);");
-        }
+        // The services come first: Expose adds its type only if the setup did not.
+        if (manifest.Setup is { } setup && SetupCall(output, compilation, setup, path) is { } call) compose.Add(call);
         foreach (var name in manifest.Descriptors) {
-            if (Type(output, compilation, name, "descriptors", path) is { } type) compose.Add($"app.AddDescriptor<{type}>();");
+            if (Type(output, compilation, name, "descriptors", path) is { } type) compose.Add($"app.AddDescriptor<{Display(type)}>();");
         }
         foreach (var name in manifest.Scan) {
             compose.Add($"app.ScanTypes(global::System.Reflection.Assembly.Load({Literal(name)}));");
         }
         foreach (var pair in manifest.Expose) {
-            if (Type(output, compilation, pair.Value, "expose", path) is { } type) compose.Add($"app.Expose<{type}>({Literal(pair.Key)});");
+            if (Type(output, compilation, pair.Value, "expose", path) is { } type) compose.Add($"app.Expose<{Display(type)}>({Literal(pair.Key)});");
         }
 
         var code = new StringBuilder()
@@ -102,7 +105,7 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
                 continue;
             }
             foreach (var type in Types(assembly.GlobalNamespace).Where(type => IsHost(type, baseType))) {
-                var display = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                var display = Display(type);
                 if (!HasDefaultConstructor(type)) {
                     output.ReportDiagnostic(Diagnostic.Create(NoConstructor, Location.None, display));
                     continue;
@@ -156,8 +159,27 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         return result;
     }
 
-    static string? Type(SourceProductionContext output, Compilation compilation, string name, string section, string path) {
-        if (compilation.GetTypeByMetadataName(name.Trim()) is { } type) return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+    // The call of the "setup" method: a static method with one parameter, IServiceCollection. The library knows only
+    // the .NET interface.
+    static string? SetupCall(SourceProductionContext output, Compilation compilation, string setup, string path) {
+        var name = setup.Trim();
+        var dot = name.LastIndexOf('.');
+        var method = dot <= 0 ? null : compilation.GetTypeByMetadataName(name.Substring(0, dot))?
+            .GetMembers(name.Substring(dot + 1)).OfType<IMethodSymbol>()
+            .FirstOrDefault(m => m is { IsStatic: true, IsGenericMethod: false, Parameters.Length: 1 }
+                && m.Parameters[0].Type.ToDisplayString() == ServicesType
+                && compilation.IsSymbolAccessibleWithin(m, compilation.Assembly));
+        if (method is null) {
+            output.ReportDiagnostic(Diagnostic.Create(NoSetup, Location.None, setup, path));
+            return null;
+        }
+        return $"{Display(method.ContainingType)}.{method.Name}(app.Services);";
+    }
+
+    static string Display(INamedTypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
+    static INamedTypeSymbol? Type(SourceProductionContext output, Compilation compilation, string name, string section, string path) {
+        if (compilation.GetTypeByMetadataName(name.Trim()) is { } type) return type;
         output.ReportDiagnostic(Diagnostic.Create(NoType, Location.None, name, section, path));
         return null;
     }

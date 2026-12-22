@@ -79,6 +79,7 @@ public interface IApp {
 
 - The order is fixed: host, `App.Compose`, builder steps, defaults.
 - Each default is a choice: the app can replace it or remove it.
+- The `setup` method of the manifest adds the services of the library. It has one parameter, `IServiceCollection`, so the library does not know AppHost.
 - `WithContainer` selects the container for all hosts. It has two forms:
 
 ```csharp
