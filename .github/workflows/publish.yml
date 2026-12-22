@@ -3,6 +3,8 @@
 # Version of src/Directory.Build.props. The workflow pushes the tag before the packages, so a failed run does
 # not give the same number to a different commit. A rerun of the same commit uses its tag again.
 # Push a tag v<version> to publish that version by hand.
+# nuget.org trusts this file through a Trusted Publishing policy, so there is no stored key. The policy has the
+# repository and the name of this file. NUGET_USER is the nuget.org profile that made the policy.
 name: Publish
 
 on:
@@ -12,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: publish
@@ -49,9 +52,15 @@ jobs:
       - name: Pack and check the packages
         run: tests/Packages/check.sh "$VERSION"
 
+      - name: Get a temporary key from nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
       - name: Push
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: >
           dotnet nuget push "artifacts/feed/*.nupkg"
           --source "https://api.nuget.org/v3/index.json"
