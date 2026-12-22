@@ -1,4 +1,4 @@
-# Packs all packages with one version and pushes them to GitHub Packages.
+# Packs all packages with one version and pushes them to nuget.org.
 # Each push to main publishes the next preview: the highest v<base>-preview.<n> tag plus one. <base> is the
 # Version of src/Directory.Build.props. The workflow pushes the tag before the packages, so a failed run does
 # not give the same number to a different commit. A rerun of the same commit uses its tag again.
@@ -12,15 +12,10 @@ on:
 
 permissions:
   contents: write
-  packages: write
 
 concurrency:
   group: publish
   cancel-in-progress: false
-
-# The core libraries come from GitHub Packages (nuget.config).
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   publish:
@@ -55,8 +50,10 @@ jobs:
         run: tests/Packages/check.sh "$VERSION"
 
       - name: Push
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: >
           dotnet nuget push "artifacts/feed/*.nupkg"
-          --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
-          --api-key "${{ secrets.GITHUB_TOKEN }}"
+          --source "https://api.nuget.org/v3/index.json"
+          --api-key "$NUGET_API_KEY"
           --skip-duplicate
