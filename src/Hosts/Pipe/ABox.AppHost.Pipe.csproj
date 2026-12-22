@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The pipe host of AppHost: operations as JSON lines on the standard input and output.</Description>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- NUnit runs the tests on Microsoft.Testing.Platform (see global.json). -->
+  <PropertyGroup>
+    <RootNamespace>ABox.AppHost.Tests</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <EnableNUnitRunner>true</EnableNUnitRunner>
+    <IsPackable>false</IsPackable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <Using Include="ABox.Messages.Contracts" />
+    <Using Include="ABox.Messages.Handlers" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Autofac.Extensions.DependencyInjection" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="NUnit.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../samples/Calculator/Full/Calculator.Full.csproj" />
+    <ProjectReference Include="../../src/Hosts/*/*.csproj" />
+  </ItemGroup>
+</Project>

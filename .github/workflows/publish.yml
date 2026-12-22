@@ -1,0 +1,62 @@
+# Packs all packages with one version and pushes them to GitHub Packages.
+# Each push to main publishes the next preview: the highest v<base>-preview.<n> tag plus one. <base> is the
+# Version of src/Directory.Build.props. The workflow pushes the tag before the packages, so a failed run does
+# not give the same number to a different commit. A rerun of the same commit uses its tag again.
+# Push a tag v<version> to publish that version by hand.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+# The core libraries come from GitHub Packages (nuget.config).
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test --solution ABox.AppHost.slnx
+
+      - name: Get the version from the tag
+        if: github.ref_type == 'tag'
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Get the preview version of the commit
+        if: github.ref_type == 'branch'
+        run: |
+          base=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' src/Directory.Build.props)
+          tag=$(git tag --points-at HEAD --list "v$base-preview.*" | sort -V | tail -1)
+          if [ -z "$tag" ]; then
+            last=$(git tag --list "v$base-preview.*" | sed 's|.*\.||' | sort -n | tail -1)
+            tag="v$base-preview.$(( ${last:-0} + 1 ))"
+            git tag "$tag"
+            git push origin "$tag"
+          fi
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+
+      - name: Pack and check the packages
+        run: tests/Packages/check.sh "$VERSION"
+
+      - name: Push
+        run: >
+          dotnet nuget push "artifacts/feed/*.nupkg"
+          --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
+          --api-key "${{ secrets.GITHUB_TOKEN }}"
+          --skip-duplicate

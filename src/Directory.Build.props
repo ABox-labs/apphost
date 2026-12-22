@@ -1,0 +1,16 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <!-- All packages of this repository ship together with one version. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>ABox-labs</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/ABox-labs/apphost</RepositoryUrl>
+    <!-- GitHub Packages has no symbol server, so the symbols are in the DLL. -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>

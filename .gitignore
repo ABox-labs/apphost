@@ -1,0 +1,15 @@
+# Build output. All projects write to artifacts/ (Directory.Build.props).
+artifacts/
+*.binlog
+
+# Editors and the operating system
+.vs/
+.idea/
+.vscode/
+*.user
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+.env.*

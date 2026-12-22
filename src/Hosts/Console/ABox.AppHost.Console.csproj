@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The console host of AppHost: one operation from the command line.</Description>
+  </PropertyGroup>
+</Project>

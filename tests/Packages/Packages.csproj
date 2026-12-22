@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An app outside this repository: it knows only the packages of the feed. check.sh gives AppHostVersion. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ABox.AppHost.Console" Version="[$(AppHostVersion)]" />
+    <PackageReference Include="ABox.AppHost.Mcp" Version="[$(AppHostVersion)]" />
+    <PackageReference Include="ABox.AppHost.Pipe" Version="[$(AppHostVersion)]" />
+    <PackageReference Include="ABox.AppHost.Web" Version="[$(AppHostVersion)]" />
+  </ItemGroup>
+</Project>

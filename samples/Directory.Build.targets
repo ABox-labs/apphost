@@ -1,0 +1,34 @@
+<Project>
+  <!--
+    Makes each sample an entry, with the projects of this repository in place of the packages.
+    It reads the "hosts" list of apphost.json at evaluation, so that restore sees the references.
+    No "hosts": each host project. A publish can override the list: -p:AppHostTargets=Console
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <_AppHostSource>$(MSBuildThisFileDirectory)../src/</_AppHostSource>
+    <_AppHostJson Condition="Exists('$(MSBuildProjectDirectory)/apphost.json')">$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/apphost.json'))</_AppHostJson>
+    <_AppHostList Condition="'$(AppHostTargets)' == '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_AppHostJson)', '&quot;hosts&quot;\s*:\s*\['))">$([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostJson)', '(?s)^.*"hosts"\s*:\s*\[([^\]]*)\].*$', '$1'))</_AppHostList>
+    <AppHostTargets Condition="'$(AppHostTargets)' == '' and '$(_AppHostList)' != ''">$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostList)', '[\s"]', '').Replace(',', ';'))))</AppHostTargets>
+  </PropertyGroup>
+
+  <Import Project="$(_AppHostSource)Core/build/ABox.AppHost.targets" />
+
+  <ItemGroup>
+    <!-- The library is the same source in each sample. -->
+    <Compile Include="$(MSBuildThisFileDirectory)Calculator/Core/**/*.cs" LinkBase="Core" />
+    <ProjectReference Include="$(_AppHostSource)Core/ABox.AppHost.csproj" />
+    <ProjectReference Include="$(_AppHostSource)Generators/ABox.AppHost.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The hosts of the manifest. A name with no project is left out: the generator then reports it. -->
+  <ItemGroup Condition="'$(AppHostTargets)' != ''">
+    <_AppHostTarget Include="$(AppHostTargets)" />
+    <_AppHostProject Include="@(_AppHostTarget->'$(_AppHostSource)Hosts/%(Identity)/ABox.AppHost.%(Identity).csproj')" />
+    <ProjectReference Include="@(_AppHostProject->Exists())" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AppHostTargets)' == ''">
+    <ProjectReference Include="$(_AppHostSource)Hosts/*/*.csproj" />
+  </ItemGroup>
+</Project>
