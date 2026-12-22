@@ -1,0 +1,4 @@
+{
+  "hosts": ["Console", "Pipe", "Web", "Mcp"],
+  "expose": { "greet": "Greeter" }
+}

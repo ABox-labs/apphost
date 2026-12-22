@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>A host-agnostic entry point for .NET apps and libraries: app builder, app lifecycle, operations and routing.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ABox.Messages" />
+    <PackageReference Include="ABox.Serialization" />
+    <PackageReference Include="ABox.TypeScan" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="ABox.Messages.Contracts" />
+    <Using Include="ABox.Messages.Handlers" />
+  </ItemGroup>
+  <!-- The package brings the source generator and the build file that gives it the manifest. -->
+  <ItemGroup>
+    <ProjectReference Include="../Generators/ABox.AppHost.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="build/ABox.AppHost.targets" Pack="true" PackagePath="buildTransitive" />
+  </ItemGroup>
+  <Target Name="PackGenerator" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../Generators/ABox.AppHost.Generators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_GeneratorDll" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_GeneratorDll)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+</Project>

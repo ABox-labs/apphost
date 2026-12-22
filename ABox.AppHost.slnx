@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Core/ABox.AppHost.csproj" />
+    <Project Path="src/Generators/ABox.AppHost.Generators.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/Console/ABox.AppHost.Console.csproj" />
+    <Project Path="src/Hosts/Mcp/ABox.AppHost.Mcp.csproj" />
+    <Project Path="src/Hosts/Pipe/ABox.AppHost.Pipe.csproj" />
+    <Project Path="src/Hosts/Web/ABox.AppHost.Web.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Calculator/Default/Calculator.Default.csproj" />
+    <Project Path="samples/Calculator/Full/Calculator.Full.csproj" />
+    <Project Path="samples/Calculator/Minimal/Calculator.Minimal.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AppHost.Tests/AppHost.Tests.csproj" />
+  </Folder>
+</Solution>

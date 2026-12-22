@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <!-- Not the assembly name: a namespace ABox.AppHost.Console hides System.Console. -->
+  <PropertyGroup>
+    <RootNamespace>ABox.AppHost.Hosts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Core/ABox.AppHost.csproj" />
+    <Using Include="ABox.Messages.Contracts" />
+  </ItemGroup>
+</Project>

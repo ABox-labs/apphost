@@ -1,0 +1,12 @@
+<Project>
+  <!-- Gives the manifest and the host list to the source generator. It names no host. -->
+  <PropertyGroup>
+    <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
+    <!-- With commas: a semicolon starts a comment in .editorconfig. -->
+    <AppHostTargetList>$(AppHostTargets.Replace(';', ','))</AppHostTargetList>
+  </PropertyGroup>
+  <ItemGroup>
+    <AdditionalFiles Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
+    <CompilerVisibleProperty Include="AppHostTargetList" />
+  </ItemGroup>
+</Project>
