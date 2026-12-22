@@ -18,6 +18,7 @@ code inside the app ── IApp (send, request a stop)
 | `App`, `IApp` | The one handle of an app: lifecycle and send |
 | `AppHost` | Hosting and routing; each subclass adds one transport |
 | `LocalHost` | A host with no transport, for tests and shells |
+| Wrapper | The app that the build of a library makes |
 | Manifest | `apphost.json`: hosts and composition, read at build time |
 | Composition | The services and operations of the app |
 | `Operation` | A call from a transport: a name and JSON values |
@@ -92,6 +93,7 @@ builder.WithContainer(new AutofacServiceProviderFactory(), autofac => { });   //
 ## Build
 
 - The package `ABox.AppHost.Sdk` is an MSBuild SDK. It adds the packages of the hosts in the manifest. A normal package cannot do this, because restore ignores references that a package adds.
+- The package `ABox.AppHost.Wrapper` is an MSBuild SDK for a library. The build of the library makes an app that references the library and uses `ABox.AppHost.Sdk`. The library gets no reference.
 - The source generator finds the hosts and writes the registration and the composition as typed code. Nothing reads the manifest at run time.
 - An app without the SDK can reference the host packages itself. The generator is the same.
 

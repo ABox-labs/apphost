@@ -44,6 +44,29 @@ APPHOST_HOST=web dotnet Calculator.dll --urls http://localhost:5080 # POST /api/
 | Minimal | The same, plus one change to the builder | `samples/Calculator/Minimal` |
 | Full | Your `App` class, descriptors and stages | `samples/Calculator/Full` |
 
+## Wrap a library
+
+A library can stay free of AppHost. Add the SDK `ABox.AppHost.Wrapper` and an `apphost.json` to its project:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="ABox.AppHost.Wrapper" Version="0.1.0-preview.4" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+```
+
+The build of the library writes an app project in `obj/host/` and builds it. The library gets no reference to AppHost, and its commands need no `scan` entry. Run it from the library project:
+
+```bash
+APPHOST_HOST=console dotnet run --project Calculator -- calc add --a 2 --b 3
+```
+
+The app uses `net10.0`. To change it, set `AppHostWrapperFramework`. If the library has several target frameworks, add `--framework` to `dotnet run`.
+
+## Run in code
+
 A shell or a test holds the app in code, with no transport:
 
 ```csharp
@@ -80,6 +103,7 @@ To put only one host in an artifact, override the list: `dotnet publish -p:AppHo
 | Package | Contains |
 |---|---|
 | `ABox.AppHost.Sdk` | MSBuild SDK: adds the packages of the manifest |
+| `ABox.AppHost.Wrapper` | MSBuild SDK: makes the app of a library |
 | `ABox.AppHost` | App builder, lifecycle, routing, `LocalHost`, source generator |
 | `ABox.AppHost.Console` | One operation from the command line |
 | `ABox.AppHost.Pipe` | JSON lines on the standard input and output |

@@ -1,0 +1,4 @@
+{
+  "hosts": ["Console", "Pipe"],
+  "expose": { "greet": "Lib.Greeter" }
+}
