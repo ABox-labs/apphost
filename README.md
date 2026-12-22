@@ -11,7 +11,7 @@ An app is one project: a project file, a manifest and one line of code. The SDK 
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="ABox.AppHost.Sdk" Version="0.1.0-preview.3" />
+  <Sdk Name="ABox.AppHost.Sdk" Version="0.1.0-preview.5" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
@@ -50,7 +50,7 @@ A library can stay free of AppHost. Add the SDK `ABox.AppHost.Wrapper` and an `a
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="ABox.AppHost.Wrapper" Version="0.1.0-preview.4" />
+  <Sdk Name="ABox.AppHost.Wrapper" Version="0.1.0-preview.5" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
