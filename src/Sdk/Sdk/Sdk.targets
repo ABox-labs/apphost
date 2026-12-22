@@ -1,0 +1,13 @@
+<Project>
+  <Import Project="Hosts.targets" />
+  <!-- Written at the pack of the SDK. -->
+  <Import Project="Packages.props" />
+
+  <!-- The package of each listed host that AppHost has. The app references a host of its own: the source generator
+       reports a listed host that no reference gives. -->
+  <ItemGroup>
+    <_AppHostNotListed Include="@(_AppHostPackagedHost)" Exclude="@(AppHostTarget)" />
+    <_AppHostListed Include="@(_AppHostPackagedHost)" Exclude="@(_AppHostNotListed)" />
+    <PackageReference Include="ABox.AppHost;@(_AppHostListed->'ABox.AppHost.%(Identity)')" Version="$(AppHostVersion)" IsImplicitlyDefined="true" />
+  </ItemGroup>
+</Project>

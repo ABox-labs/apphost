@@ -7,7 +7,16 @@ A host-agnostic entry point for .NET apps and libraries. Select a host (console,
 
 ## Use
 
-An app is one project: a manifest and one line of code.
+An app is one project: a project file, a manifest and one line of code. The SDK adds the packages of the hosts in the manifest.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="ABox.AppHost.Sdk" Version="0.1.0-preview.2" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+```
 
 ```json
 {
@@ -45,11 +54,11 @@ app.Stop();
 
 ## Manifest
 
-The source generator reads `apphost.json` and writes typed code. Nothing reads the file at run time.
+The SDK reads the `hosts` list and adds the packages. The source generator reads the full file and writes typed code. Nothing reads the file at run time.
 
 | Key | Meaning |
 |---|---|
-| `hosts` | The hosts of the artifact. Without it: each referenced host |
+| `hosts` | The hosts of the artifact. Without it: each host that the project references |
 | `expose` | Group name and type: each public method is an operation |
 | `descriptors` | Classes that describe operations in code |
 | `services` | Types to add as singletons |
@@ -57,17 +66,20 @@ The source generator reads `apphost.json` and writes typed code. Nothing reads t
 
 If the artifact has several hosts, `APPHOST_HOST` selects the host to start. If the name is missing or unknown, the app writes the names and exits with code 2.
 
+To put only one host in an artifact, override the list: `dotnet publish -p:AppHostTargets=Console`.
+
 ## Packages
 
 | Package | Contains |
 |---|---|
+| `ABox.AppHost.Sdk` | MSBuild SDK: adds the packages of the manifest |
 | `ABox.AppHost` | App builder, lifecycle, routing, `LocalHost`, source generator |
 | `ABox.AppHost.Console` | One operation from the command line |
 | `ABox.AppHost.Pipe` | JSON lines on the standard input and output |
 | `ABox.AppHost.Web` | One HTTP endpoint for each operation |
 | `ABox.AppHost.Mcp` | One MCP tool for each operation |
 
-An app references the package of each host in its manifest. Each merge to `main` publishes a preview to GitHub Packages: `https://nuget.pkg.github.com/abox-labs/index.json`.
+An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`. Each merge to `main` publishes a preview to GitHub Packages: `https://nuget.pkg.github.com/abox-labs/index.json`.
 
 ## Build and test
 

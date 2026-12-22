@@ -1,36 +1,74 @@
 #!/usr/bin/env bash
-# Packs AppHost into artifacts/feed, then builds a small app that uses only these packages and runs it on two hosts.
-# The app has no SDK package: the source generator comes with ABox.AppHost.
+# Packs AppHost into artifacts/feed, then builds small apps that use only these packages, and runs them.
+# The apps: with the SDK, with the SDK and central package versions, and without the SDK.
 # Usage: tests/Packages/check.sh [version]
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 version=${1:-0.0.0-check}
 feed="$root/artifacts/feed"
-app=$(mktemp -d)
-trap 'rm -rf "$app"' EXIT
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
 rm -rf "$feed"
-for project in "$root"/src/Core/*.csproj "$root"/src/Hosts/*/*.csproj; do
+for project in "$root"/src/{Core,Sdk}/*.csproj "$root"/src/Hosts/*/*.csproj; do
   dotnet pack "$project" -c Release -o "$feed" -p:Version="$version"
 done
 
-# The app runs outside the repository, so no build file of the repository applies to it.
-# It has its own package folder, so a package from an earlier run is never used.
-cp "$root"/tests/Packages/{Program.cs,Packages.csproj,apphost.json} "$app"
-config=${RestoreConfigFile:-$root/nuget.config}
+# The apps are outside the repository, so no build file of the repository applies to them.
+# They have their own package folder, so a package from an earlier run is never used.
+cp "${RestoreConfigFile:-$root/nuget.config}" "$work/nuget.config"
 unset RestoreConfigFile
-cp "$config" "$app/nuget.config"
-cd "$app"
+cd "$work"
 dotnet nuget add source "$feed" --name apphost --configfile nuget.config
 sed -i 's|<packageSourceMapping>|&<packageSource key="apphost"><package pattern="ABox.AppHost*" /></packageSource>|' nuget.config
-export NUGET_PACKAGES="$app/packages"
-dotnet build -o out -p:AppHostVersion="$version"
+echo "{ \"msbuild-sdks\": { \"ABox.AppHost.Sdk\": \"$version\" } }" > global.json
+export NUGET_PACKAGES="$work/packages"
 
-expect() {
-  [ "$1" = "$2" ] || { echo "Expected '$2', but the app wrote '$1'." >&2; exit 1; }
+fail() {
+  echo "$1" >&2
+  exit 1
 }
-expect "$(APPHOST_HOST=console dotnet out/Packages.dll greet hello --name Ann)" "Hello Ann"
-expect "$(echo '{"id":1,"operation":"greet/hello","values":{"name":"Bo"}}' | APPHOST_HOST=pipe dotnet out/Packages.dll)" \
-  '{"id":1,"ok":true,"value":"Hello Bo"}'
+
+# Makes the app folder $1 from the project file $2.
+app() {
+  mkdir "$1"
+  cp "$root"/tests/Packages/{Program.cs,apphost.json} "$1"
+  cp "$root/tests/Packages/$2" "$1/App.csproj"
+}
+
+# Builds the app $1, then sends one operation on two hosts.
+check() {
+  dotnet build "$1" -o "$1/out" -p:AppHostVersion="$version"
+  local console pipe
+  console=$(APPHOST_HOST=console dotnet "$1/out/App.dll" greet hello --name Ann)
+  pipe=$(echo '{"id":1,"operation":"greet/hello","values":{"name":"Bo"}}' | APPHOST_HOST=pipe dotnet "$1/out/App.dll")
+  [ "$console" = "Hello Ann" ] || fail "$1, console: $console"
+  [ "$pipe" = '{"id":1,"ok":true,"value":"Hello Bo"}' ] || fail "$1, pipe: $pipe"
+}
+
+app without-sdk WithoutSdk.csproj
+check without-sdk
+
+app sdk WithSdk.csproj
+check sdk
+dotnet publish sdk -o sdk/console-only -p:AppHostTargets=Console
+[ -f sdk/console-only/ABox.AppHost.Console.dll ] || fail "The console artifact has no console host."
+[ ! -f sdk/console-only/ABox.AppHost.Web.dll ] || fail "The console artifact has the web host."
+
+app central WithSdk.csproj
+cat > central/Directory.Packages.props <<'XML'
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
+XML
+check central
+
+app unknown WithSdk.csproj
+sed -i 's/"Pipe"/"Nope"/' unknown/apphost.json
+if output=$(dotnet build unknown); then fail "A host that does not exist gave no error."; fi
+[[ "$output" == *APPHOST002* ]] || fail "$output"
+
 echo "The packages work."
