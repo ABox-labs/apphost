@@ -1,4 +1,5 @@
 {
   "hosts": ["Console", "Pipe"],
+  "setup": "Lib.Setup.AddLib",
   "expose": { "greet": "Lib.Greeter" }
 }

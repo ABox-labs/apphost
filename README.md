@@ -82,17 +82,22 @@ The SDK reads the `hosts` list and adds the packages. The source generator reads
 | Key | Meaning |
 |---|---|
 | `hosts` | The hosts of the artifact. Without it: each host that the project references |
+| `setup` | The method that adds the services |
 | `expose` | Group name and type: each public method is an operation |
 | `descriptors` | Classes that describe operations in code |
 | `scan` | Assemblies with commands, handlers and stages |
 
-The services are not in the manifest. A library adds its own services in one method, `Add` plus its assembly name without dots:
+A library adds its services in a method of its own. It knows only the .NET interface:
 
 ```csharp
-public static IServiceCollection AddCalculatorCore(this IServiceCollection services) => services.AddSingleton<Tape>();
+namespace Calculator.Core;
+
+public static class CalculatorSetup {
+    public static IServiceCollection AddCalculator(this IServiceCollection services) => services.AddSingleton<Tape>();
+}
 ```
 
-AppHost calls this method of the app project, and of each library that `scan`, `expose` or `descriptors` names. Do not call it a second time in your code. A library with no services needs no method.
+The manifest names that method: `"setup": "Calculator.Core.CalculatorSetup.AddCalculator"`. AppHost calls it when it composes the app, before the app starts. Without `setup`, AppHost calls nothing.
 
 If the artifact has several hosts, `APPHOST_HOST` selects the host to start. If the name is missing or unknown, the app writes the names and exits with code 2.
 

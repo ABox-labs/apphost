@@ -9,7 +9,7 @@ public sealed class Greeter(Words words) {
 
 public sealed record Words(string Hello);
 
-// AppHost finds this method by its name: Add plus the assembly name.
+// The manifest names this method in "setup".
 static class Setup {
     public static IServiceCollection AddApp(this IServiceCollection services) => services.AddSingleton(new Words("Hello"));
 }
