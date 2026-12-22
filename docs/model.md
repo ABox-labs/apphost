@@ -79,6 +79,7 @@ public interface IApp {
 
 - The order is fixed: host, `App.Compose`, builder steps, defaults.
 - Each default is a choice: the app can replace it or remove it.
+- The library adds its own services: `Add<Name>(this IServiceCollection)`. The generated composition calls it. The library knows only the .NET interface.
 - `WithContainer` selects the container for all hosts. It has two forms:
 
 ```csharp

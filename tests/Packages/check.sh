@@ -71,4 +71,9 @@ sed -i 's/"Pipe"/"Nope"/' unknown/apphost.json
 if output=$(dotnet build unknown); then fail "A host that does not exist gave no error."; fi
 [[ "$output" == *APPHOST002* ]] || fail "$output"
 
+app old-key WithSdk.csproj
+sed -i 's/"hosts"/"services": [], "hosts"/' old-key/apphost.json
+if output=$(dotnet build old-key); then fail "An unknown key gave no error."; fi
+[[ "$output" == *APPHOST001*services* ]] || fail "$output"
+
 echo "The packages work."
