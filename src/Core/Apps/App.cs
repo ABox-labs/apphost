@@ -1,57 +1,25 @@
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
 
-public abstract partial class App: IApp, IAsyncDisposable
+public abstract class App: IApp, IAsyncDisposable
 {
-    private readonly object gate = new();
-    private readonly ManualResetEventSlim stopped = new();
-    private readonly TaskCompletionSource<int> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly AppLifecycle lifecycle;
     private AppHost? host;
     private IServiceProvider? services;
-    private SynchronizationContext? appThread;
-    private AppState state;
-    private bool ran;
-    private bool requested;
-    private bool queued;
-    private int startThread = -1;
-    private int exitCode;
-    private Exception? stopError;
+    private OperationChannel? channel;
 
-    public AppState State
+    protected App()
     {
-        get
-        {
-            lock(gate)
-            {
-                return state;
-            }
-        }
+        lifecycle = new AppLifecycle(GetType().Name, Close);
     }
 
-    public Task<int> Completion
-    {
-        get
-        {
-            lock(gate)
-            {
-                return ran ? completion.Task : throw new InvalidOperationException(
-                    $"{GetType().Name} does not run. Run it with AppBuilder<{GetType().Name}>.WithHost(host).Run().");
-            }
-        }
-    }
+    public AppState State => lifecycle.State;
 
-    protected IServiceProvider? Services
-    {
-        get
-        {
-            lock(gate)
-            {
-                return services;
-            }
-        }
-    }
+    public Task<int> Completion => lifecycle.Completion;
+
+    protected IServiceProvider? Services => State == AppState.Stopped ? null : services;
 
     public TaskAwaiter<int> GetAwaiter()
     {
@@ -60,14 +28,9 @@ public abstract partial class App: IApp, IAsyncDisposable
 
     public Task<IMessageResult> SendAsync(object message, CancellationToken ct = default)
     {
-        AppHost? target;
-        lock(gate)
-        {
-            target = state == AppState.Running ? host : null;
-        }
-        return target is null
-            ? Task.FromResult<IMessageResult>((Result<Unit>)Errors.Of(Errors.NotRunning, $"{GetType().Name} does not run."))
-            : target.RouteAsync(message, ct, null);
+        return lifecycle.TakesSends && channel is { } open
+            ? open.SendAsync(message, ct)
+            : Task.FromResult<IMessageResult>((Result<Unit>)Errors.Of(Errors.NotRunning, $"{GetType().Name} does not run."));
     }
 
     public async Task<Result<TResult>> SendAsync<TResult>(IMessage<TResult> message, CancellationToken ct = default)
@@ -78,58 +41,22 @@ public abstract partial class App: IApp, IAsyncDisposable
             : throw new InvalidOperationException($"{message.GetType().Name} gave a {result.Value?.GetType().Name}, not a {typeof(TResult).Name}.");
     }
 
+    public void RequestStop(int exitCode = 0)
+    {
+        lifecycle.RequestStop(exitCode);
+    }
+
     public void Stop(int exitCode = 0)
     {
-        lock(gate)
-        {
-            if(!ran || state == AppState.Stopped)
-            {
-                return;
-            }
-            if(!requested)
-            {
-                requested = true;
-                this.exitCode = exitCode;
-            }
-        }
-        if(OnAppThread() && !InStart() && !SendFlow.IsInside)
-        {
-            StopNow(rethrow: true);
-            return;
-        }
-        RequestStop(exitCode);
-        if(SendFlow.IsInside || InStart())
-        {
-            return;
-        }
-        stopped.Wait();
-        Exception? error;
-        lock(gate)
-        {
-            error = stopError;
-        }
-        if(error is not null)
-        {
-            ExceptionDispatchInfo.Capture(error).Throw();
-        }
+        lifecycle.Stop(exitCode, insideSend: channel is { IsInsideSend: true });
     }
 
     public async ValueTask DisposeAsync()
     {
-        lock(gate)
+        if(lifecycle.HasStarted)
         {
-            if(!ran)
-            {
-                return;
-            }
-        }
-        RequestStop();
-        try
-        {
-            await completion.Task.ConfigureAwait(false);
-        }
-        catch
-        {
+            RequestStop();
+            await ((Task)Completion).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
         GC.SuppressFinalize(this);
     }
@@ -144,5 +71,60 @@ public abstract partial class App: IApp, IAsyncDisposable
 
     protected virtual void OnStop()
     {
+    }
+
+    internal void Claim()
+    {
+        lifecycle.Claim();
+    }
+
+    internal void Start(AppHost runHost, IServiceProvider provider)
+    {
+        host = runHost;
+        services = provider;
+        lifecycle.BeginStart();
+        try
+        {
+            channel = provider.GetRequiredService<OperationChannel>();
+            channel.CheckStart();
+            host.Attach(channel, provider);
+            OnStart();
+            host.Open(this);
+        }
+        catch(Exception e)
+        {
+            Steps.RunAll(CloseChannel, WaitForSends, DisposeContainer);
+            lifecycle.FailStart(e);
+            throw;
+        }
+        lifecycle.EndStart();
+    }
+
+    private Exception? Close()
+    {
+        return Steps.RunAll(OnStop, CloseChannel, host!.Close, WaitForSends, DisposeContainer);
+    }
+
+    private void CloseChannel()
+    {
+        channel?.Close();
+    }
+
+    private void WaitForSends()
+    {
+        channel?.WaitForSends();
+    }
+
+    private void DisposeContainer()
+    {
+        switch(services)
+        {
+            case IAsyncDisposable async:
+                async.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                break;
+            case IDisposable disposable:
+                disposable.Dispose();
+                break;
+        }
     }
 }

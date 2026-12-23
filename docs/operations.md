@@ -132,7 +132,7 @@ return await AppBuilder.Create(args).WithStep(app => app.AddGateway(inner)).Run(
 ```
 
 ```text
-host → Operation → AppHost routing → gateway → serializer and bus of the app → handler
+host → Operation → operation channel → gateway → serializer and bus of the app → handler
 ```
 
 - The gateway reads `ISerializer`, `TypesOf` and `Pipelines` from the given service provider. It is a provider: it lists each handled command of that container.

@@ -38,12 +38,12 @@ public class WebHost: AppHost
         }
         web = built.Build();
         builder = null;
-        OperationEndpoints.Map(web, Prefix, Channel);
         return web.Services;
     }
 
     protected override void Start(IApp app)
     {
+        OperationEndpoints.Map(web!, Prefix, Channel);
         web!.StartAsync().GetAwaiter().GetResult();
         stopping = web.Lifetime.ApplicationStopping.Register(() => app.RequestStop());
         signals = StopSignals.Listen(() => app.RequestStop());
@@ -57,7 +57,7 @@ public class WebHost: AppHost
         {
             web = null;
             running.StopAsync().GetAwaiter().GetResult();
-            running.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            (running.Environment.ContentRootFileProvider as IDisposable)?.Dispose();
         }
     }
 }
