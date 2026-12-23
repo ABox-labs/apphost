@@ -1,18 +1,16 @@
-# Packs all packages with one version and pushes them to nuget.org.
-# A push to main that can change a package publishes the next preview (paths below): the highest v<base>-preview.<n> tag plus one. <base> is the
+# Packs all packages with one version and pushes them to nuget.org. It runs only on purpose: a merge publishes nothing.
+# Run it by hand on main to publish the next preview: the highest v<base>-preview.<n> tag plus one. <base> is the
 # Version of src/Directory.Build.props. The workflow pushes the tag before the packages, so a failed run does
 # not give the same number to a different commit. A rerun of the same commit uses its tag again.
-# Push a tag v<version> to publish that version by hand.
+# Push a tag v<version> to publish that version.
 # nuget.org trusts this file through a Trusted Publishing policy, so there is no stored key. The policy has the
 # repository and the name of this file. NUGET_USER is the nuget.org profile that made the policy.
 name: Publish
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main]
     tags: ['v*']
-    # GitHub does not apply this filter to tags.
-    paths: ['src/**', '!src/**/.editorconfig', 'Directory.Build.props', 'Directory.Packages.props', 'global.json', 'tests/Packages/check.sh']
 
 permissions:
   contents: write
@@ -24,6 +22,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
