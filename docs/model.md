@@ -5,9 +5,9 @@ AppHost gives any .NET app or library one entry point: select a host, compose th
 ```text
 code outside the app ── IApp ──────┐
                                    ▼
-transport ── host subclass ──► AppHost routing ──► catalog ──► bus ──► handler ──► library
-                                                     ▲
-                                                  providers
+transport ── AppHost subclass ──► operation channel ──► catalog ──► bus ──► handler ──► library
+                                                           ▲
+                                                        providers
 code inside the app ── IApp (send, request a stop)
 ```
 
@@ -16,8 +16,9 @@ code inside the app ── IApp (send, request a stop)
 | Concept | Meaning |
 |---|---|
 | `AppBuilder<TApp>` | Composes one app and runs it one time |
-| `App`, `IApp` | The one handle of an app: lifecycle and send |
-| `AppHost` | Hosting and routing; each subclass adds one transport |
+| `App`, `IApp` | The one handle of an app: lifecycle, container and send |
+| `AppHost` | One transport: makes an `Operation` from the input, and the output from the result |
+| Operation channel | An `IOperationChannel`: finds the operation, makes its message and sends it to the bus |
 | `LocalHost` | A host with no transport, for tests and shells |
 | Wrapper | The app that the build of a library makes |
 | Manifest | `apphost.json`: hosted app, hosts, setup and discovery, read at build time |
@@ -56,14 +57,19 @@ public interface IApp {
 - `IApp` is a service of the app, so a handler can get it. A host gets it at its start.
 - Code inside the app and hosts call `RequestStop`. `Stop` waits for the stop, so only code outside the app calls it.
 - The first stop request gives the exit code.
-- The stop waits for each send that runs.
+- `App` owns the container. It disposes the container on each host, as the last step of the stop.
+- `OnStart` runs before the host opens its transport, and it can send.
+- The stop waits for each send that runs. It has no time limit.
+- Only the web host starts `IHostedService`, because ASP.NET Core does it.
 - Each function that controls the app goes on `IApp`, not on the host.
 
 ## Host
 
 - The holder of an app does not know the host. The library does not know AppHost.
-- `AppHost` owns the container, the scope of each send, and the routing. A subclass has only its transport.
-- A subclass sends through its channel. It never calls a provider or the bus.
+- A subclass has only its transport. It sends through its channel, and never calls a provider or the bus.
+- The operation channel is an internal service in the container. A host and `App.SendAsync` use the same one.
+- The channel opens a scope for each send, or uses the scope that the host gives, for example the scope of an HTTP request.
+- A host can build the container when its platform requires it, as ASP.NET Core does. It never disposes the container.
 - A process runs one host. An artifact can contain several, and `APPHOST_HOST` selects one.
 - The selection does not guess. A missing or unknown name gives an error and exit code 2.
 - The name of a host is its class name without `Host`.

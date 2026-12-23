@@ -8,10 +8,10 @@ public abstract partial class App: IApp, IAsyncDisposable
     private readonly object gate = new();
     private readonly ManualResetEventSlim stopped = new();
     private readonly TaskCompletionSource<int> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private AppHost? host;
-    private IServiceProvider? services;
+    private AppRun? run;
     private SynchronizationContext? appThread;
     private AppState state;
+    private bool claimed;
     private bool ran;
     private bool requested;
     private bool queued;
@@ -48,7 +48,7 @@ public abstract partial class App: IApp, IAsyncDisposable
         {
             lock(gate)
             {
-                return services;
+                return run?.Services;
             }
         }
     }
@@ -60,14 +60,14 @@ public abstract partial class App: IApp, IAsyncDisposable
 
     public Task<IMessageResult> SendAsync(object message, CancellationToken ct = default)
     {
-        AppHost? target;
+        IOperationChannel? target;
         lock(gate)
         {
-            target = state == AppState.Running ? host : null;
+            target = state == AppState.Running ? run?.Channel : null;
         }
         return target is null
             ? Task.FromResult<IMessageResult>((Result<Unit>)Errors.Of(Errors.NotRunning, $"{GetType().Name} does not run."))
-            : target.RouteAsync(message, ct, null);
+            : target.SendAsync(message, ct);
     }
 
     public async Task<Result<TResult>> SendAsync<TResult>(IMessage<TResult> message, CancellationToken ct = default)

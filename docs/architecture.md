@@ -37,6 +37,7 @@ This document says how the projects reference each other, where code goes, and w
 
 - A host subclass has only its transport. It sends through `Channel`, and never calls a provider or the bus.
 - The generator finds each public, concrete subclass of `AppHost` in a referenced assembly. It writes `new T()`, so the class needs a public constructor with no required parameter.
+- `Channel` and `Services` work from `Start` on. The app calls `Stop` only after `Start`.
 - `LocalHost` is in the core, so the generator never selects it.
 - Only a host of a process listens to Ctrl+C and SIGTERM, with `HostLoop` or `StopSignals`. The base host does not, because an app can run inside another process.
 - The body of a web request can be empty without a `Content-Length`, because it can be chunked. Read the body to know.
@@ -50,10 +51,11 @@ This document says how the projects reference each other, where code goes, and w
 
 ## Start and stop
 
-- The catalog runs provider code of the app. Build it outside the lock of the host.
+- The start order: compose, build the container, check the bus, `OnStart`, `Start` of the host. The stop order: `OnStop`, close the channel, `Stop` of the host, wait for the sends, dispose the container. `AppRun` has both orders.
+- The catalog runs provider code of the app. Get the channel outside the lock of the app.
 - The stop waits for each send. A stop inside a send must only ask for the stop, or it waits for itself. `SendFlow` tells if the code is inside a send.
 - The queued stop runs without the execution context of the send, so `SendFlow` does not mark it.
-- A handler can throw through the bus. `BusSends` makes the error result, because the routing is the edge of the app.
+- A handler can throw through the bus. `BusSends` makes the error result, because the channel is the edge of the app.
 
 ## Exceptions to the code rules
 

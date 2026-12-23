@@ -124,20 +124,11 @@ public sealed class AppBuilder<TApp> where TApp : App
         {
             throw new InvalidOperationException($"This AppBuilder already ran {typeof(TApp).Name}. Make a new AppBuilder for the next run.");
         }
-        TApp app;
-        IServiceProvider provider;
-        try
-        {
-            app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
-            IServiceCollection services = host.NewServices();
-            Compose(app, services);
-            provider = host.NewProvider(services, container);
-        }
-        catch
-        {
-            host.Dispose();
-            throw;
-        }
+        TApp app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
+        app.Claim();
+        IServiceCollection services = host.NewServices();
+        Compose(app, services);
+        IServiceProvider provider = host.NewProvider(services, container);
         app.Start(host, provider);
         return app;
     }
@@ -172,6 +163,9 @@ public sealed class AppBuilder<TApp> where TApp : App
             services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
         }
         services.AddSingleton<OperationCatalog>();
+        services.AddSingleton(p => new OperationChannel(
+            p.GetRequiredService<OperationCatalog>(), p.GetRequiredService<IServiceScopeFactory>(),
+            p.GetRequiredService<Pipelines>(), p.GetServices<Gateway>()));
         if(!services.Any(d => d.ServiceType == typeof(ILoggerFactory)))
         {
             services.AddLogging();

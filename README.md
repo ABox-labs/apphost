@@ -118,7 +118,7 @@ To put only one host in an artifact, override the list: `dotnet publish -p:AppHo
 |---|---|
 | `ABox.AppHost.Sdk` | MSBuild SDK: adds the packages of the manifest |
 | `ABox.AppHost.Wrapper` | MSBuild SDK: makes the app of a library |
-| `ABox.AppHost` | App builder, lifecycle, routing, `LocalHost`, source generator |
+| `ABox.AppHost` | App builder, lifecycle, operation channel, `LocalHost`, source generator |
 | `ABox.AppHost.Console` | One operation from the command line |
 | `ABox.AppHost.Pipe` | JSON lines on the standard input and output |
 | `ABox.AppHost.Web` | One HTTP endpoint for each operation |

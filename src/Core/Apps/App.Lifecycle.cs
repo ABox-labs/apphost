@@ -4,49 +4,51 @@ namespace ABox.AppHost;
 
 public abstract partial class App
 {
-    internal void Start(AppHost runHost, IServiceProvider provider)
+    internal void Claim()
     {
         lock(gate)
         {
-            if(ran)
+            if(claimed)
             {
                 throw new InvalidOperationException($"{GetType().Name} already ran. Give a new app to each AppBuilder.");
             }
+            claimed = true;
+        }
+    }
+
+    internal void Start(AppHost runHost, IServiceProvider provider)
+    {
+        AppRun started = new AppRun(runHost, provider);
+        lock(gate)
+        {
             ran = true;
             state = AppState.Starting;
             startThread = Environment.CurrentManagedThreadId;
             appThread = SynchronizationContext.Current;
-            host = runHost;
-            services = provider;
+            run = started;
         }
         try
         {
-            runHost.Begin(provider, this);
+            started.Prepare();
             lock(gate)
             {
                 state = AppState.Running;
             }
             OnStart();
+            started.Open(this);
         }
         catch(Exception e)
         {
-            try
+            started.Close();
+            lock(gate)
             {
-                runHost.Dispose();
+                state = AppState.Stopped;
+                run = null;
+                startThread = -1;
             }
-            finally
-            {
-                lock(gate)
-                {
-                    state = AppState.Stopped;
-                    host = null;
-                    services = null;
-                    startThread = -1;
-                }
-                stopped.Set();
-                completion.TrySetException(e);
-                _ = completion.Task.Exception;
-            }
+            stopped.Set();
+            completion.TrySetException(e);
+            _ = completion.Task.Exception;
             throw;
         }
         bool queue;
@@ -104,7 +106,7 @@ public abstract partial class App
 
     private void StopNow(bool rethrow)
     {
-        AppHost? stopping;
+        AppRun? stopping;
         lock(gate)
         {
             if(state != AppState.Running)
@@ -112,7 +114,7 @@ public abstract partial class App
                 return;
             }
             state = AppState.Stopping;
-            stopping = host;
+            stopping = run;
         }
         Exception? error = null;
         try
@@ -123,20 +125,13 @@ public abstract partial class App
         {
             error = e;
         }
-        try
-        {
-            stopping?.Dispose();
-        }
-        catch(Exception e)
-        {
-            error ??= e;
-        }
+        Exception? closing = stopping?.Close();
+        error ??= closing;
         int code;
         lock(gate)
         {
             state = AppState.Stopped;
-            host = null;
-            services = null;
+            run = null;
             stopError = error;
             code = exitCode;
         }

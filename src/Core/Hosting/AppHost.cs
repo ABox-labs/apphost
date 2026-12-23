@@ -2,95 +2,28 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
 
-public abstract partial class AppHost: IDisposable
+public abstract class AppHost
 {
-    private readonly object gate = new();
-    private readonly ManualResetEventSlim noSends = new(initialState: true);
-    private IServiceProvider? services;
-    private OperationCatalog? catalog;
-    private bool running;
-    private bool disposed;
-    private int sends;
+    private IOperationChannel? channel;
     private int claimed;
-
-    protected AppHost()
-    {
-        Channel = new RoutingChannel(this);
-    }
 
     protected string[] Args { get; private set; } = [];
 
-    protected IServiceProvider? Services
-    {
-        get
-        {
-            lock(gate)
-            {
-                return services;
-            }
-        }
-    }
+    protected IServiceProvider? Services { get; private set; }
 
-    protected IOperationChannel Channel { get; }
+    protected IOperationChannel Channel => channel ?? throw new InvalidOperationException($"{GetType().Name} has no channel before Start.");
 
-    internal OperationCatalog? Catalog
-    {
-        get
-        {
-            lock(gate)
-            {
-                return catalog;
-            }
-        }
-    }
+    protected abstract void Configure(string[] args);
 
-    public void Dispose()
+    protected virtual HostArguments Arguments(string[] args)
     {
-        lock(gate)
-        {
-            if(disposed)
-            {
-                return;
-            }
-            disposed = true;
-            running = false;
-        }
-        try
-        {
-            Stop();
-        }
-        finally
-        {
-            if(!SendFlow.IsInside)
-            {
-                noSends.Wait();
-            }
-            IServiceProvider? ended;
-            lock(gate)
-            {
-                ended = services;
-                services = null;
-                catalog = null;
-            }
-            switch(ended)
-            {
-                case IAsyncDisposable async:
-                    async.DisposeAsync().AsTask().GetAwaiter().GetResult();
-                    break;
-                case IDisposable disposable:
-                    disposable.Dispose();
-                    break;
-            }
-            GC.SuppressFinalize(this);
-        }
+        return HostArguments.Read(args);
     }
 
     protected virtual IServiceCollection CreateServices()
     {
         return new ServiceCollection();
     }
-
-    protected abstract void Configure(string[] args);
 
     protected virtual void ConfigureServices(IServiceCollection services)
     {
@@ -101,16 +34,62 @@ public abstract partial class AppHost: IDisposable
         return container?.Invoke(services) ?? services.BuildServiceProvider();
     }
 
-    protected virtual HostArguments Arguments(string[] args)
-    {
-        return HostArguments.Read(args);
-    }
-
     protected virtual void Start(IApp app)
     {
     }
 
     protected virtual void Stop()
     {
+    }
+
+    internal void Claim()
+    {
+        if(Interlocked.Exchange(ref claimed, 1) == 1)
+        {
+            throw new InvalidOperationException($"{GetType().Name} is for one app only. Give a new host to each AppBuilder.");
+        }
+    }
+
+    internal HostArguments ReadArguments()
+    {
+        return Arguments(Args);
+    }
+
+    internal IServiceCollection NewServices()
+    {
+        return CreateServices();
+    }
+
+    internal void UseArgs(string[] args)
+    {
+        Args = args ?? throw new ArgumentNullException(nameof(args));
+        Configure(Args);
+    }
+
+    internal void AddServices(IServiceCollection services)
+    {
+        ConfigureServices(services);
+    }
+
+    internal IServiceProvider NewProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container)
+    {
+        return BuildProvider(services, container);
+    }
+
+    internal void Attach(IOperationChannel operations, IServiceProvider services)
+    {
+        channel = operations;
+        Services = services;
+    }
+
+    internal void Open(IApp app)
+    {
+        Start(app);
+    }
+
+    internal void Close()
+    {
+        Stop();
+        Services = null;
     }
 }
