@@ -5,8 +5,10 @@ An operation is a call that each host can make by name: `calc/add` on the consol
 ```text
 discovery ─► catalog of operations ◄─ operations that the code adds
                  ▲
-host ─► Operation (name, JSON values) ─► message ─► bus and stages ─► handler or method
+host ─► Operation (name, JSON values) ─► message ─► bus ─► handler or method
 ```
+
+AppHost sends each operation on the bus of `ABox.Messages`, and a method goes as the message `OperationCall`. How the bus runs a message is in the [core repository](https://github.com/ABox-labs/core).
 
 ## Select the discovery
 
@@ -74,7 +76,6 @@ public sealed class PingHandler : IHandler<Ping, Pong> { ... }
 - **Discovery:** each `ICommand` type of the hosted app that has a handler is an operation. In code, `WithoutMessageIntegration()` turns this off.
 - **Effect:** a static `Effect` on the type (`Read`, `Write`, `Delete`). Without one, the command writes.
 - **Local send:** `Result<Pong> pong = await app.SendAsync(new Ping("ann"))`. The result is typed from `ICommand<Pong>`.
-- **Stages:** AppHost finds each `Validator<T>`, `BeforeHook<T>` and `AfterHook<T>`. They also run on methods, as the message `OperationCall`.
 
 ## Name and group
 
@@ -137,10 +138,9 @@ host → Operation → AppHost routing → gateway → serializer and bus of the
 - The gateway reads `ISerializer`, `TypesOf` and `Pipelines` from the given service provider. It is a provider: it lists each handled command of that container.
 - It sends these commands to the bus of the app container, in a new scope of that container.
 - The default provider skips a command of the gateway. Each command has one owner.
-- The AppHost type scan stays, so the stages of the app still run on its other operations (for example an exposed method).
+- The AppHost bus never gets these commands. It gets only the other operations, for example an exposed method.
 - At the start, AppHost runs the checks of the bus of each container (`Pipelines.CheckStart`).
 - The app owns its container: AppHost does not dispose it.
-- The stages of the app run. The AppHost stages do not run for these calls.
 - The app container must have the type scan, the serializer and the bus. If not, `Run` stops with an error that names the missing service.
 
 ## Non-goals

@@ -31,14 +31,7 @@ code inside the app ── IApp (send, request a stop)
 | Group root | The namespace above the groups of the commands |
 | Gateway | A provider for an app with its own container |
 
-These concepts come from the Messages library of the core repo:
-
-| Concept | Meaning |
-|---|---|
-| Message | The typed input of a handler |
-| Bus | Runs the stages and the handler of a message |
-| Stage | Code around each handler: validation, before, after |
-| `Result<T>` | A value or an `Error`, never both |
+AppHost registers the bus of `ABox.Messages` and sends each operation through it. The [core vocabulary](https://github.com/ABox-labs/core/blob/main/docs/vocabulary.md) defines the message, the handler and the bus.
 
 ## App
 
@@ -79,7 +72,6 @@ public interface IApp {
 
 ## Result
 
-- An `Error` value always gives a failed result, also when `T` is `object`.
 - An exception of a handler gives the error `operation.failed`. It does not reach the transport.
 - One map gives the exit code and the HTTP status of each error.
 
@@ -94,8 +86,6 @@ public interface IApp {
 builder.WithContainer(services => MakeProvider(services));
 builder.WithContainer(new AutofacServiceProviderFactory(), autofac => { });   // the second argument is optional
 ```
-
-- The bus can send an event to handlers in other scopes. The architecture selects those scopes. AppHost has no rule about events.
 
 ## Build
 
