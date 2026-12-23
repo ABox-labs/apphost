@@ -1,34 +1,43 @@
-namespace ABox.AppHost;
-
 using System.Runtime.InteropServices;
 
-// Ctrl+C and SIGTERM for the hosts of a process (console, pipe, web, MCP). The base host does not listen,
-// so an embedded app (for example in Unity) gets no signal handling.
-public sealed class StopSignals : IDisposable {
-    readonly Action signal;
-    readonly PosixSignalRegistration? terminate;
+namespace ABox.AppHost;
 
-    StopSignals(Action signal) {
+public sealed class StopSignals: IDisposable
+{
+    private readonly Action signal;
+    private readonly PosixSignalRegistration? terminate;
+
+    private StopSignals(Action signal)
+    {
         this.signal = signal;
         Console.CancelKeyPress += OnCancel;
-        try {
-            terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context => {
+        try
+        {
+            terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+            {
                 context.Cancel = true;
                 signal();
             });
-        } catch (PlatformNotSupportedException) {
+        }
+        catch(PlatformNotSupportedException)
+        {
             terminate = null;
         }
     }
 
-    public static StopSignals Listen(Action signal) => new(signal ?? throw new ArgumentNullException(nameof(signal)));
+    public static StopSignals Listen(Action signal)
+    {
+        return new(signal ?? throw new ArgumentNullException(nameof(signal)));
+    }
 
-    public void Dispose() {
+    public void Dispose()
+    {
         Console.CancelKeyPress -= OnCancel;
         terminate?.Dispose();
     }
 
-    void OnCancel(object? sender, ConsoleCancelEventArgs e) {
+    private void OnCancel(object? sender, ConsoleCancelEventArgs e)
+    {
         e.Cancel = true;
         signal();
     }

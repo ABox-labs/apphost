@@ -1,31 +1,40 @@
 namespace ABox.AppHost.Hosts;
 
-// JSON lines in, JSON lines out (see PipeProtocol). The end of the input stops the app with exit code 0.
-public class PipeHost : AppHost {
-    readonly HostLoop loop = new();
-    readonly TextReader input;
-    readonly TextWriter output;
+public class PipeHost: AppHost
+{
+    private readonly HostLoop loop = new();
+    private readonly TextReader input;
+    private readonly TextWriter output;
 
-    public PipeHost(TextReader? input = null, TextWriter? output = null) {
+    public PipeHost(TextReader? input = null, TextWriter? output = null)
+    {
         this.input = input ?? System.Console.In;
         this.output = output ?? System.Console.Out;
     }
 
-    // The pipe host reads no arguments.
-    protected override void Configure(string[] args) {
+    protected override void Configure(string[] args)
+    {
     }
 
-    protected override void Start(IApp app) =>
+    protected override void Start(IApp app)
+    {
         loop.ListenForSignals(() => app.RequestStop()).Run(ct => ReadAsync(app, ct));
+    }
 
-    protected override void Stop() => loop.Stop();
+    protected override void Stop()
+    {
+        loop.Stop();
+    }
 
-    async Task ReadAsync(IApp app, CancellationToken ct) {
-        while (await input.ReadLineAsync(ct).ConfigureAwait(false) is { } line) {
-            if (string.IsNullOrWhiteSpace(line)) {
+    private async Task ReadAsync(IApp app, CancellationToken ct)
+    {
+        while(await input.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
+        {
+            if(string.IsNullOrWhiteSpace(line))
+            {
                 continue;
             }
-            var answer = await PipeProtocol.AnswerAsync(line, Channel, ct).ConfigureAwait(false);
+            string answer = await PipeProtocol.AnswerAsync(line, Channel, ct).ConfigureAwait(false);
             await output.WriteLineAsync(answer).ConfigureAwait(false);
             await output.FlushAsync(ct).ConfigureAwait(false);
         }

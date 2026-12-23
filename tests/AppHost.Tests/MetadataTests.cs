@@ -1,16 +1,16 @@
 namespace ABox.AppHost.Tests;
 
-using Calculator.Full;
-
-public class MetadataTests {
+public class MetadataTests
+{
     [Test]
-    public async Task The_catalog_has_the_values_but_not_the_services() {
-        var host = new ExposeTests.ListHost();
-        await using var app = ProbeApp.On(host).Run();
-        var operations = host.Operations;
+    public async Task The_catalog_has_the_values_but_not_the_services()
+    {
+        ExposeTests.ListHost host = new ExposeTests.ListHost();
+        await using ProbeApp app = ProbeApp.On(host).Run();
+        IReadOnlyList<OperationInfo> operations = host.Operations;
 
-        var add = operations.Single(o => o.Name == "calc/add");
-        var notes = operations.Single(o => o.Name == "notes/add");
+        OperationInfo add = operations.Single(o => o.Name == "calc/add");
+        OperationInfo notes = operations.Single(o => o.Name == "notes/add");
 
         Assert.That(add.Description, Is.EqualTo("Adds two numbers."));
         Assert.That(add.Parameters.Select(p => (p.Name, p.Required)), Is.EqualTo(new[] { ("a", true), ("b", true) }));
@@ -20,12 +20,13 @@ public class MetadataTests {
     }
 
     [Test]
-    public async Task A_command_gives_its_key_values_description_and_result() {
-        var host = new ExposeTests.ListHost();
-        await using var app = ProbeApp.On(host).Run();
-        var operations = host.Operations;
+    public async Task A_command_gives_its_key_values_description_and_result()
+    {
+        ExposeTests.ListHost host = new ExposeTests.ListHost();
+        await using ProbeApp app = ProbeApp.On(host).Run();
+        IReadOnlyList<OperationInfo> operations = host.Operations;
 
-        var ping = operations.Single(o => o.Name == "ping");
+        OperationInfo ping = operations.Single(o => o.Name == "ping");
 
         Assert.That(ping.Description, Is.EqualTo("Answers with pong and the name."));
         Assert.That(ping.Parameters.Select(p => (p.Name, p.Required)), Is.EqualTo(new[] { ("Name", true) }));
@@ -33,12 +34,13 @@ public class MetadataTests {
     }
 
     [Test]
-    public void The_schema_gives_JSON_types() {
-        var operation = new OperationInfo("x/y", null,
+    public void The_schema_gives_JSON_types()
+    {
+        OperationInfo operation = new OperationInfo("x/y", null,
             [new("n", typeof(int), true), new("d", typeof(double), false), new("s", typeof(string[]), false), new("e", typeof(DayOfWeek), false)],
             typeof(Unit));
 
-        var schema = OperationJson.Schema(operation).ToJsonString();
+        string schema = OperationJson.Schema(operation).ToJsonString();
 
         Assert.That(schema, Does.Contain("\"n\":{\"type\":\"integer\"}"));
         Assert.That(schema, Does.Contain("\"d\":{\"type\":\"number\"}"));
@@ -48,7 +50,8 @@ public class MetadataTests {
     }
 
     [TestCase("calc/add", "calc add", "calc_add")]
-    public void One_name_has_a_form_for_each_transport(string name, string cli, string tool) {
+    public void One_name_has_a_form_for_each_transport(string name, string cli, string tool)
+    {
         Assert.That(OperationNames.Cli(name), Is.EqualTo(cli));
         Assert.That(OperationNames.Tool(name), Is.EqualTo(tool));
         Assert.That(OperationNames.Of("Notes", "AddTag"), Is.EqualTo("notes/add-tag"));
@@ -57,8 +60,9 @@ public class MetadataTests {
     }
 
     [Test]
-    public void The_command_line_parser_reads_words_and_options() {
-        var line = CommandLine.Parse(["calc", "add", "--a", "2", "--b=3", "--c", "-1", "--verbose", "-batchmode"]);
+    public void The_command_line_parser_reads_words_and_options()
+    {
+        CommandLine line = CommandLine.Parse(["calc", "add", "--a", "2", "--b=3", "--c", "-1", "--verbose", "-batchmode"]);
 
         Assert.That(line.Words, Is.EqualTo(new[] { "calc", "add" }));
         Assert.That(line.Options["a"], Is.EqualTo("2"));

@@ -1,37 +1,53 @@
-namespace ABox.AppHost;
-
 using Microsoft.Extensions.DependencyInjection;
 
-// The part of the base host that the builder and the app use: claim, start, and the routing of each send.
-public abstract partial class AppHost {
-    internal void Claim() {
-        if (Interlocked.Exchange(ref claimed, 1) == 1) {
+namespace ABox.AppHost;
+
+public abstract partial class AppHost
+{
+    internal void Claim()
+    {
+        if(Interlocked.Exchange(ref claimed, 1) == 1)
+        {
             throw new InvalidOperationException($"{GetType().Name} is for one app only. Give a new host to each AppBuilder.");
         }
     }
 
-    internal HostArguments ReadArguments() => Arguments(Args);
+    internal HostArguments ReadArguments()
+    {
+        return Arguments(Args);
+    }
 
-    internal IServiceCollection NewServices() => CreateServices();
+    internal IServiceCollection NewServices()
+    {
+        return CreateServices();
+    }
 
-    internal void UseArgs(string[] args) {
+    internal void UseArgs(string[] args)
+    {
         Args = args ?? throw new ArgumentNullException(nameof(args));
         Configure(Args);
     }
 
-    internal void AddServices(IServiceCollection services) => ConfigureServices(services);
+    internal void AddServices(IServiceCollection services)
+    {
+        ConfigureServices(services);
+    }
 
-    internal IServiceProvider NewProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container) =>
-        BuildProvider(services, container);
+    internal IServiceProvider NewProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container)
+    {
+        return BuildProvider(services, container);
+    }
 
-    internal void Begin(IServiceProvider provider, IApp app) {
-        // Out of the lock: the catalog runs the provider code of the app, and the checks of each bus.
-        var found = provider.GetRequiredService<OperationCatalog>();
+    internal void Begin(IServiceProvider provider, IApp app)
+    {
+        OperationCatalog found = provider.GetRequiredService<OperationCatalog>();
         provider.GetService<Pipelines>()?.CheckStart();
-        foreach (var gateway in provider.GetServices<Gateway>()) {
+        foreach(Gateway gateway in provider.GetServices<Gateway>())
+        {
             gateway.CheckStart();
         }
-        lock (gate) {
+        lock(gate)
+        {
             services = provider;
             catalog = found;
             running = true;
@@ -39,12 +55,15 @@ public abstract partial class AppHost {
         Start(app);
     }
 
-    internal async Task<IMessageResult> RouteAsync(object message, CancellationToken ct, IServiceProvider? scope) {
+    internal async Task<IMessageResult> RouteAsync(object message, CancellationToken ct, IServiceProvider? scope)
+    {
         ArgumentNullException.ThrowIfNull(message);
         IServiceProvider root;
         OperationCatalog operations;
-        lock (gate) {
-            if (!running || services is null || catalog is null) {
+        lock(gate)
+        {
+            if(!running || services is null || catalog is null)
+            {
                 return (Result<Unit>)Errors.Of(Errors.NotRunning, $"{GetType().Name} does not run.");
             }
             root = services;
@@ -52,36 +71,51 @@ public abstract partial class AppHost {
             sends++;
             noSends.Reset();
         }
-        try {
+        try
+        {
             SendFlow.Enter();
             Gateway? gateway;
-            if (message is Operation operation) {
-                var found = operations.Find(operation.Name);
-                if (found.Error is { } unknown) {
+            if(message is Operation operation)
+            {
+                Result<OperationEntry> found = operations.Find(operation.Name);
+                if(found.Error is { } unknown)
+                {
                     return (Result<Unit>)unknown;
                 }
-                var made = found.Value.ToMessage(operation.Values);
-                if (made.Error is { } invalid) {
+                Result<object> made = found.Value.ToMessage(operation.Values);
+                if(made.Error is { } invalid)
+                {
                     return (Result<Unit>)invalid;
                 }
-                (message, gateway) = (made.Value, found.Value.Gateway);
-            } else if (operations.Of(message.GetType()) is { } entry) {
+                message = made.Value;
+                gateway = found.Value.Gateway;
+            }
+            else if(operations.Of(message.GetType()) is { } entry)
+            {
                 gateway = entry.Gateway;
-            } else {
+            }
+            else
+            {
                 return (Result<Unit>)Errors.Of(Errors.NotExposed,
                     $"The app does not expose {message.GetType().Name}. A send needs the command of an operation.");
             }
-            if (gateway is not null) {
+            if(gateway is not null)
+            {
                 return await gateway.SendAsync(message, ct).ConfigureAwait(false);
             }
-            if (scope is not null) {
+            if(scope is not null)
+            {
                 return await BusSends.PublishAsync(scope, message, ct).ConfigureAwait(false);
             }
-            await using var owned = root.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+            await using AsyncServiceScope owned = root.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
             return await BusSends.PublishAsync(owned.ServiceProvider, message, ct).ConfigureAwait(false);
-        } finally {
-            lock (gate) {
-                if (--sends == 0) {
+        }
+        finally
+        {
+            lock(gate)
+            {
+                if(--sends == 0)
+                {
                     noSends.Set();
                 }
             }

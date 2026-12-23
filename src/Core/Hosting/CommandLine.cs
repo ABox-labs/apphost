@@ -1,25 +1,29 @@
 namespace ABox.AppHost;
 
-using System.Collections.ObjectModel;
-
-// The one parser of a command line: the words before the first option, then the options.
-// "--key=value" and "--key value" give a value (also "--key -1"); "--flag" alone gives "true". Single-dash arguments are ignored,
-// so the raw arguments of a player (for example "-batchmode") do not stop the start.
-public sealed record CommandLine(IReadOnlyList<string> Words, IReadOnlyDictionary<string, string?> Options) {
-    public static CommandLine Parse(IReadOnlyList<string> args) {
-        var words = args.TakeWhile(a => !a.StartsWith('-')).ToList();
-        var options = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        for (var i = words.Count; i < args.Count; i++) {
-            if (args[i].Length <= 2 || !args[i].StartsWith("--", StringComparison.Ordinal)) {
+public sealed record CommandLine(IReadOnlyList<string> Words, IReadOnlyDictionary<string, string?> Options)
+{
+    public static CommandLine Parse(IReadOnlyList<string> args)
+    {
+        List<string> words = args.TakeWhile(a => !a.StartsWith('-')).ToList();
+        Dictionary<string, string?> options = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        for(int i = words.Count; i < args.Count; i++)
+        {
+            if(args[i].Length <= 2 || !args[i].StartsWith("--", StringComparison.Ordinal))
+            {
                 continue;
             }
-            var name = args[i][2..];
-            var equals = name.IndexOf('=');
-            if (equals >= 0) {
+            string name = args[i][2..];
+            int equals = name.IndexOf('=');
+            if(equals >= 0)
+            {
                 options[name[..equals]] = name[(equals + 1)..];
-            } else if (i + 1 < args.Count && args[i + 1] is not ['-', not (>= '0' and <= '9'), ..]) {
+            }
+            else if(i + 1 < args.Count && args[i + 1] is not ['-', not (>= '0' and <= '9'), ..])
+            {
                 options[name] = args[++i];
-            } else {
+            }
+            else
+            {
                 options[name] = "true";
             }
         }
