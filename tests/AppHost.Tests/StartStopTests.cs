@@ -76,6 +76,48 @@ public class StartStopTests
         Assert.Throws<InvalidOperationException>(() => Builder(new LocalHost()).WithApp(() => app).Run());
     }
 
+    [Test]
+    public void The_app_runs_only_after_the_transport_opens()
+    {
+        StepApp app = Builder(new StepHost(steps)).Run();
+
+        Assert.That(app.StartState, Is.EqualTo(AppState.Starting));
+        Assert.That(app.State, Is.EqualTo(AppState.Running));
+        app.Stop();
+        Assert.That(app.State, Is.EqualTo(AppState.Stopped));
+    }
+
+    [Test]
+    public async Task A_stop_request_of_another_thread_in_the_start_waits_for_the_transport()
+    {
+        StepApp made = new StepApp(steps) { Starting = app => Task.Run(() => app.RequestStop(3)).Wait() };
+        StepApp app = Builder(new StepHost(steps)).WithApp(() => made).Run();
+
+        Assert.That(await app, Is.EqualTo(3));
+        Assert.That(steps, Is.EqualTo(["OnStart", "open", "OnStop", "close", "dispose"]));
+    }
+
+    [Test]
+    public async Task Many_stops_at_the_same_time_stop_one_time()
+    {
+        StepApp app = Builder(new StepHost(steps)).Run();
+
+        await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() => app.Stop(4))));
+
+        Assert.That(await app, Is.EqualTo(4));
+        Assert.That(steps, Is.EqualTo(["OnStart", "open", "OnStop", "close", "dispose"]));
+    }
+
+    [Test]
+    public async Task A_stop_in_OnStop_does_not_wait_for_itself()
+    {
+        StepApp made = new StepApp(steps) { Stopping = app => app.Stop(9) };
+        StepApp app = Builder(new StepHost(steps)).WithApp(() => made).Run();
+        app.RequestStop(2);
+
+        Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(2));
+    }
+
     private AppBuilder<StepApp> Builder(AppHost host)
     {
         return AppBuilder<StepApp>.WithHost(host)
@@ -89,12 +131,20 @@ public class StartStopTests
 
         public Operation? Sends { get; init; }
 
+        public Action<App>? Starting { get; init; }
+
+        public Action<App>? Stopping { get; init; }
+
         public Task<IMessageResult>? Sent { get; private set; }
+
+        public AppState StartState { get; private set; }
 
         protected override void OnStart()
         {
             Services!.GetRequiredService<Ending>();
             steps.Add("OnStart");
+            StartState = State;
+            Starting?.Invoke(this);
             Sent = Sends is null ? null : SendAsync(Sends);
             if(Fails)
             {
@@ -105,6 +155,7 @@ public class StartStopTests
         protected override void OnStop()
         {
             steps.Add("OnStop");
+            Stopping?.Invoke(this);
         }
     }
 

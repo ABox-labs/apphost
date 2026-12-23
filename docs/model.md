@@ -58,7 +58,7 @@ public interface IApp {
 - Code inside the app and hosts call `RequestStop`. `Stop` waits for the stop, so only code outside the app calls it.
 - The first stop request gives the exit code.
 - `App` owns the container. It disposes the container on each host, as the last step of the stop.
-- `OnStart` runs before the host opens its transport, and it can send.
+- `OnStart` runs before the host opens its transport, and it can send. The state is `Starting` until the transport is open.
 - The stop waits for each send that runs. It has no time limit.
 - Only the web host starts `IHostedService`, because ASP.NET Core does it.
 - Each function that controls the app goes on `IApp`, not on the host.

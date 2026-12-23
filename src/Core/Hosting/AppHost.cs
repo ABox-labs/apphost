@@ -5,7 +5,7 @@ namespace ABox.AppHost;
 public abstract class AppHost
 {
     private IOperationChannel? channel;
-    private int claimed;
+    private bool claimed;
 
     protected string[] Args { get; private set; } = [];
 
@@ -44,7 +44,7 @@ public abstract class AppHost
 
     internal void Claim()
     {
-        if(Interlocked.Exchange(ref claimed, 1) == 1)
+        if(Interlocked.Exchange(ref claimed, true))
         {
             throw new InvalidOperationException($"{GetType().Name} is for one app only. Give a new host to each AppBuilder.");
         }
@@ -84,7 +84,15 @@ public abstract class AppHost
 
     internal void Open(IApp app)
     {
-        Start(app);
+        try
+        {
+            Start(app);
+        }
+        catch
+        {
+            Steps.RunAll(Close);
+            throw;
+        }
     }
 
     internal void Close()

@@ -5,10 +5,11 @@ namespace ABox.AppHost;
 internal sealed class OperationChannel(
     OperationCatalog catalog, IServiceScopeFactory scopes, Pipelines pipelines, IEnumerable<Gateway> gateways): IOperationChannel
 {
-    private readonly object gate = new();
-    private readonly ManualResetEventSlim noSends = new(initialState: true);
+    private readonly AsyncLocal<bool> insideSend = new();
+    private readonly CountdownEvent pending = new(1);
     private bool closed;
-    private int sends;
+
+    public bool IsInsideSend => insideSend.Value;
 
     public IReadOnlyList<OperationInfo> Operations => catalog.Operations;
 
@@ -29,46 +30,32 @@ internal sealed class OperationChannel(
 
     public void Close()
     {
-        lock(gate)
+        if(!Interlocked.Exchange(ref closed, true))
         {
-            closed = true;
+            pending.Signal();
         }
     }
 
     public void WaitForSends()
     {
-        if(!SendFlow.IsInside)
-        {
-            noSends.Wait();
-        }
+        pending.Wait();
     }
 
     public async Task<IMessageResult> SendAsync(object message, CancellationToken ct = default, IServiceProvider? scope = null)
     {
         ArgumentNullException.ThrowIfNull(message);
-        lock(gate)
+        if(Volatile.Read(ref closed) || !pending.TryAddCount())
         {
-            if(closed)
-            {
-                return (Result<Unit>)Errors.Of(Errors.NotRunning, "The app does not run.");
-            }
-            sends++;
-            noSends.Reset();
+            return (Result<Unit>)Errors.Of(Errors.NotRunning, "The app does not run.");
         }
         try
         {
-            SendFlow.Enter();
+            insideSend.Value = true;
             return await RouteAsync(message, scope, ct).ConfigureAwait(false);
         }
         finally
         {
-            lock(gate)
-            {
-                if(--sends == 0)
-                {
-                    noSends.Set();
-                }
-            }
+            pending.Signal();
         }
     }
 

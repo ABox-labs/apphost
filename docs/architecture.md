@@ -51,10 +51,13 @@ This document says how the projects reference each other, where code goes, and w
 
 ## Start and stop
 
-- The start order: compose, build the container, check the bus, `OnStart`, `Start` of the host. The stop order: `OnStop`, close the channel, `Stop` of the host, wait for the sends, dispose the container. `AppRun` has both orders.
-- The catalog runs provider code of the app. Get the channel outside the lock of the app.
-- The stop waits for each send. A stop inside a send must only ask for the stop, or it waits for itself. `SendFlow` tells if the code is inside a send.
-- The queued stop runs without the execution context of the send, so `SendFlow` does not mark it.
+- The start order: compose, build the container, check the bus, `OnStart`, `Start` of the host. The stop order: `OnStop`, close the channel, `Stop` of the host, wait for the sends, dispose the container. `App` has both orders.
+- `App` only orchestrates. Each behavior has its own internal class: `AppLifecycle` has the phase of the app and each permitted move, `AppThread` runs the stop on the thread of the app, and `OperationChannel` routes and counts the sends.
+- Do not add a flag to `App`. Add a phase to `AppPhase`, and make the move in `AppLifecycle`.
+- `AppLifecycle` never runs code of the app or of the host inside its lock.
+- A stop request during the start waits until the start ends.
+- The stop waits for each send. A stop inside a send must only ask for the stop, or it waits for itself. `OperationChannel.IsInsideSend` tells if the code is inside a send.
+- The queued stop runs without the execution context of the send, so `IsInsideSend` is false there.
 - A handler can throw through the bus. `BusSends` makes the error result, because the channel is the edge of the app.
 
 ## Exceptions to the code rules

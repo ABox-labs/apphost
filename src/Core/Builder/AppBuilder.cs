@@ -14,7 +14,7 @@ public sealed class AppBuilder<TApp> where TApp : App
     private readonly List<ICompositionStep> steps = [];
     private Func<IServiceCollection, IServiceProvider>? container;
     private Func<TApp> create = Create;
-    private int ran;
+    private bool ran;
 
     private AppBuilder(AppHost host)
     {
@@ -120,7 +120,7 @@ public sealed class AppBuilder<TApp> where TApp : App
 
     public TApp Run()
     {
-        if(Interlocked.Exchange(ref ran, 1) == 1)
+        if(Interlocked.Exchange(ref ran, true))
         {
             throw new InvalidOperationException($"This AppBuilder already ran {typeof(TApp).Name}. Make a new AppBuilder for the next run.");
         }
