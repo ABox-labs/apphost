@@ -61,7 +61,7 @@ public class ExposeTests {
         Assert.That(number.Error?.Code, Is.EqualTo(Errors.NotValid));
     }
 
-    sealed class ListHost : AppHost {
+    internal sealed class ListHost : AppHost {
         public IReadOnlyList<OperationInfo> Operations => Channel.Operations;
 
         protected override void Configure(string[] args) {

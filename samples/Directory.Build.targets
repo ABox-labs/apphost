@@ -1,15 +1,15 @@
 <Project>
-  <!-- Makes each sample an app, as the SDK does, with the projects of this repository in place of the packages. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <!-- Makes each sample with a manifest an app, as the SDK does, with the projects of this repository in place of the packages. -->
+  <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)/apphost.json')">
+    <OutputType>Exe</OutputType>
     <_AppHostSource>$(MSBuildThisFileDirectory)../src/</_AppHostSource>
   </PropertyGroup>
-  <Import Project="$(_AppHostSource)Sdk/Sdk/Hosts.targets" />
-  <Import Project="$(_AppHostSource)Core/build/ABox.AppHost.targets" />
-  <ItemGroup>
-    <!-- The library is the same source in each sample. -->
-    <Compile Include="$(MSBuildThisFileDirectory)Calculator/Core/**/*.cs" LinkBase="Core" />
+  <Import Project="$(MSBuildThisFileDirectory)../src/Sdk/Sdk/Hosts.targets" Condition="'$(_AppHostSource)' != ''" />
+  <Import Project="$(MSBuildThisFileDirectory)../src/Core/build/ABox.AppHost.targets" Condition="'$(_AppHostSource)' != ''" />
+  <ItemGroup Condition="'$(_AppHostSource)' != ''">
     <ProjectReference Include="$(_AppHostSource)Core/ABox.AppHost.csproj" />
     <ProjectReference Include="$(_AppHostSource)Generators/ABox.AppHost.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <!-- A name with no project is left out: the generator then reports it. -->

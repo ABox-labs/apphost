@@ -76,11 +76,13 @@ public sealed class AppBuilder<TApp> where TApp : App {
     }
 
     // The same verbs as AppComposition, so the minimal level needs no lambda.
-    public AppBuilder<TApp> Expose<TTarget>(string? group = null) where TTarget : class =>
-        WithStep(new Step(app => app.Expose<TTarget>(group)));
+    public AppBuilder<TApp> Expose<TTarget>(string? group = null, params string[] methods) where TTarget : class =>
+        WithStep(new Step(app => app.Expose<TTarget>(group, methods)));
 
-    public AppBuilder<TApp> AddDescriptor<TDescriptor>() where TDescriptor : class, IOperationSource =>
-        WithStep(new Step(app => app.AddDescriptor<TDescriptor>()));
+    public AppBuilder<TApp> AddProvider<TProvider>() where TProvider : class, IOperationProvider =>
+        WithStep(new Step(app => app.AddProvider<TProvider>()));
+
+    public AppBuilder<TApp> UseGroupRoot(string root) => WithStep(new Step(app => app.UseGroupRoot(root)));
 
     public AppBuilder<TApp> AddOperation(string name, Delegate run) => WithStep(new Step(app => app.AddOperation(name, run)));
 
@@ -114,7 +116,8 @@ public sealed class AppBuilder<TApp> where TApp : App {
     }
 
     // The fixed order: host, app, steps, then the defaults. Each default uses TryAdd, so a registration of the app
-    // replaces it. The app removes a default strategy with AppComposition.Without...
+    // replaces it. The app removes the default provider with
+    // WithoutMessageIntegration.
     void Compose(TApp app, IServiceCollection services) {
         host.AddServices(services);
         var composition = new AppComposition(services);
@@ -131,15 +134,14 @@ public sealed class AppBuilder<TApp> where TApp : App {
         }
         services.AddSerializer(types);
         services.AddBus();
-        if (!DefaultChoice.IsRemoved(services, DefaultChoice.Messages)) {
-            services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, MessageConverter>());
+        if (!services.Any(d => d.ServiceType == typeof(NoMessages))) {
+            services.AddSingleton<IOperationProvider>(p => new MessageProvider(
+                p.GetRequiredService<ISerializer>(), p.GetRequiredService<TypesOf>(), p.GetRequiredService<Pipelines>(), p.GetService<GroupRoot>()));
         }
-        if (!DefaultChoice.IsRemoved(services, DefaultChoice.Descriptors)) {
-            if (!services.HasPipeline(typeof(OperationCall))) {
-                services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
-            }
-            services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, DescriptorConverter>());
+        if (!services.HasPipeline(typeof(OperationCall))) {
+            services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
         }
+        services.AddSingleton<OperationCatalog>();
         if (!services.Any(d => d.ServiceType == typeof(ILoggerFactory))) {
             services.AddLogging();
         }

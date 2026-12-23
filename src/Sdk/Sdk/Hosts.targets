@@ -4,6 +4,8 @@
     A publish can override the list: -p:AppHostTargets=Console
     MSBuild reads the list at evaluation, because restore must see the references. It has no JSON reader for that,
     so a regular expression reads this one list. The source generator reads the full manifest.
+
+    "hostedApp" is the folder of the app, from the folder of the manifest. Its project becomes a reference.
   -->
   <PropertyGroup>
     <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
@@ -11,7 +13,21 @@
     <_AppHostList>$(AppHostTargets)</_AppHostList>
     <_AppHostList Condition="'$(_AppHostList)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_AppHostJson)', '(?s)"hosts"\s*:\s*\[([^\]]*)\]').Groups[1].Value)</_AppHostList>
     <_AppHostList>$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostList)', '[\s"]', '').Replace(',', ';'))))</_AppHostList>
+    <_AppHostHostedFolder>$([System.Text.RegularExpressions.Regex]::Match('$(_AppHostJson)', '"hostedApp"\s*:\s*"([^"]*)"').Groups[1].Value)</_AppHostHostedFolder>
+    <AppHostHostedApp Condition="'$(_AppHostHostedFolder)' != ''">$([System.IO.Path]::GetFullPath('$([System.IO.Path]::Combine('$([System.IO.Path]::GetDirectoryName('$(AppHostManifest)'))', '$(_AppHostHostedFolder)'))'))</AppHostHostedApp>
   </PropertyGroup>
+  <ItemGroup Condition="'$(AppHostHostedApp)' != ''">
+    <_AppHostHostedProject Include="$(AppHostHostedApp)/*.csproj;$(AppHostHostedApp)/*.fsproj;$(AppHostHostedApp)/*.vbproj" />
+    <!-- AppHostWrap=false: the library must not start the build of a wrapper of its own. -->
+    <ProjectReference Include="@(_AppHostHostedProject)" Exclude="$(MSBuildProjectFullPath)" AdditionalProperties="AppHostWrap=false" />
+  </ItemGroup>
+  <Target Name="CheckAppHostHostedApp" BeforeTargets="PrepareForBuild" Condition="'$(AppHostHostedApp)' != ''">
+    <PropertyGroup>
+      <_AppHostHostedCount>@(_AppHostHostedProject->Count())</_AppHostHostedCount>
+    </PropertyGroup>
+    <Error Condition="'$(_AppHostHostedCount)' != '1'" Code="APPHOST011"
+           Text="The folder &quot;hostedApp&quot; of $(AppHostManifest) must have one project. $(AppHostHostedApp) has $(_AppHostHostedCount)." />
+  </Target>
   <ItemGroup>
     <AppHostTarget Include="$(_AppHostList)" />
   </ItemGroup>

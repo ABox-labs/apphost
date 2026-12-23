@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="../Directory.Build.targets" />
+  <ItemGroup>
+    <!-- The library is the same source in each sample. -->
+    <Compile Include="$(MSBuildThisFileDirectory)Core/**/*.cs" LinkBase="Core" />
+  </ItemGroup>
+</Project>

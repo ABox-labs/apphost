@@ -3,13 +3,13 @@ namespace ABox.AppHost;
 using Microsoft.Extensions.DependencyInjection;
 
 // The base of each host. It owns the hosting (services, arguments, start, stop) and the routing of each send:
-// state check, scope, converters, bus. A subclass adds only its transport: it reads input, sends it through
+// state check, scope, catalog, bus. A subclass adds only its transport: it reads input, sends it through
 // Channel, and writes the result. The app forwards its own sends to the same routing.
 public abstract partial class AppHost : IDisposable {
     readonly object gate = new();
     readonly ManualResetEventSlim noSends = new(initialState: true);
     IServiceProvider? services;
-    IReadOnlyList<IOperationConverter> converters = [];
+    OperationCatalog? catalog;
     bool running;
     bool disposed;
     int sends;
@@ -36,10 +36,11 @@ public abstract partial class AppHost : IDisposable {
     // The routing, as a transport sees it.
     protected IOperationChannel Channel { get; }
 
-    IReadOnlyList<IOperationConverter> Converters {
+    // Null before the start and after the stop.
+    internal OperationCatalog? Catalog {
         get {
             lock (gate) {
-                return converters;
+                return catalog;
             }
         }
     }
@@ -62,7 +63,7 @@ public abstract partial class AppHost : IDisposable {
             lock (gate) {
                 ended = services;
                 services = null;
-                converters = [];
+                catalog = null;
             }
             switch (ended) {
                 case IAsyncDisposable async:

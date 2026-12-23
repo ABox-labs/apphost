@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packs AppHost into artifacts/feed, then builds small apps that use only these packages, and runs them.
-# The apps: with the SDK, with the SDK and central package versions, without the SDK, and the wrapper of a library.
+# The apps: with the SDK, with the SDK and central package versions, without the SDK, the wrapper of a library, and a host project.
 # Usage: tests/Packages/check.sh [version]
 set -euo pipefail
 
@@ -81,17 +81,64 @@ sed -i 's/Setup.AddApp/Setup.AddNothing/' no-setup/apphost.json
 if output=$(dotnet build no-setup); then fail "A setup that does not exist gave no error."; fi
 [[ "$output" == *APPHOST007* ]] || fail "$output"
 
-# The library Lib does not reference AppHost. Its build makes the app that runs it.
+app no-operation WithSdk.csproj
+sed -i 's/"Greeter"/"Greeter.Nothing"/' no-operation/apphost.json
+if output=$(dotnet build no-operation); then fail "An operation that does not exist gave no error."; fi
+[[ "$output" == *APPHOST008* ]] || fail "$output"
+
+app bad-provider WithSdk.csproj
+sed -i 's/"methods".*}/"provider": "Setup.AddApp" }/' bad-provider/apphost.json
+if output=$(dotnet build bad-provider); then fail "A provider with a wrong signature gave no error."; fi
+[[ "$output" == *APPHOST009* ]] || fail "$output"
+
+app no-sdk-hosted WithoutSdk.csproj
+sed -i 's/"hosts"/"hostedApp": "..", "hosts"/' no-sdk-hosted/apphost.json
+if output=$(dotnet build no-sdk-hosted -p:AppHostVersion="$version"); then fail "A hosted app that nothing reads gave no error."; fi
+[[ "$output" == *APPHOST010* ]] || fail "$output"
+
+app no-hosted WithSdk.csproj
+sed -i 's/"hosts"/"hostedApp": "nothing", "hosts"/' no-hosted/apphost.json
+if output=$(dotnet build no-hosted); then fail "A hosted app with no project gave no error."; fi
+[[ "$output" == *APPHOST011* ]] || fail "$output"
+
+# The library Lib does not reference AppHost. Its build makes the app that runs it. Each discovery is one build.
+cp -r "$root/tests/Packages/Part" part
 cp -r "$root/tests/Packages/Library" library
-dotnet build library/Lib.csproj
-output=$(dotnet run --no-build --project library/Lib.csproj -- greet hello --name Ann) && fail "Two hosts and no APPHOST_HOST gave no error."
-export APPHOST_HOST=console
-output=$(dotnet run --no-build --project library/Lib.csproj -- greet hello --name Ann)
-[ "$output" = "Hello Ann" ] || fail "library, expose: $output"
-output=$(dotnet run --no-build --project library/Lib.csproj -- lib welcome --name Bo)
-[[ "$output" == *'"text": "Hello Bo"'* ]] || fail "library, command: $output"
-unset APPHOST_HOST
+
+# Builds the library, with the discovery $1 if it is given.
+library() {
+  if [ -n "${1:-}" ]; then sed -i "s/\"discovery\".*/\"discovery\": $1/" library/apphost.json; fi
+  dotnet build library/Lib.csproj
+}
+
+# Runs the library with the arguments after $1. The output must contain $1.
+runs() {
+  local expected=$1 output
+  shift
+  output=$(APPHOST_HOST=console dotnet run --no-build --project library/Lib.csproj -- "$@") || fail "library, $*: $output"
+  [[ "$output" == *"$expected"* ]] || fail "library, $*: $output"
+}
+
+library
+if dotnet run --no-build --project library/Lib.csproj -- welcome --name Ann; then fail "Two hosts and no APPHOST_HOST gave no error."; fi
+runs "Hello Bo" welcome --name Bo
+runs "Bye Bo" doors leave --name Bo
 if grep -q AppHost library/bin/Debug/net10.0/Lib.deps.json; then fail "The library depends on AppHost."; fi
 [ ! -f library/bin/Debug/net10.0/ABox.AppHost.dll ] || fail "The output of the library has AppHost."
+
+library '{ "methods": { "greet": "Lib.Greeter.Hello" } }'
+runs "Hello Ann" greet hello --name Ann
+if APPHOST_HOST=console dotnet run --no-build --project library/Lib.csproj -- welcome --name Bo; then fail "The methods did not turn off the commands."; fi
+
+library '{ "provider": "Lib.Operations.All" }'
+runs "Hello and bye Cy" greet bye --name Cy
+
+# The same library from the folder of a host project.
+app hosted WithSdk.csproj
+echo 'return await ABox.AppHost.AppBuilder.Create(args).Run();' > hosted/Program.cs
+echo '{ "hostedApp": "../library", "hosts": ["Console"], "setup": "Lib.Setup.AddLib" }' > hosted/apphost.json
+dotnet build hosted -o hosted/out
+output=$(dotnet hosted/out/App.dll leave --name Di)
+[[ "$output" == *"Bye Di"* ]] || fail "hosted app: $output"
 
 echo "The packages work."

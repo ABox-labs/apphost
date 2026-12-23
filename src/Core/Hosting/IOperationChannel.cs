@@ -1,7 +1,7 @@
 namespace ABox.AppHost;
 
 // The view of the host routing that a transport uses: the operations, and the send.
-// A transport never calls a strategy or the bus.
+// A transport never calls a provider or the bus.
 public interface IOperationChannel {
     IReadOnlyList<OperationInfo> Operations { get; }
 

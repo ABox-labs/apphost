@@ -16,6 +16,16 @@
     <Project Path="samples/Calculator/Full/Calculator.Full.csproj" />
     <Project Path="samples/Calculator/Minimal/Calculator.Minimal.csproj" />
   </Folder>
+  <Folder Name="/samples/Cases/">
+    <Project Path="samples/Cases/MethodList/App/MethodList.App.csproj" />
+    <Project Path="samples/Cases/MethodList/Library/MethodList.Library.csproj" />
+    <Project Path="samples/Cases/Messages/App/Messages.App.csproj" />
+    <Project Path="samples/Cases/Messages/Library/Messages.Library.csproj" />
+    <Project Path="samples/Cases/Provider/App/Provider.App.csproj" />
+    <Project Path="samples/Cases/Provider/Library/Provider.Library.csproj" />
+    <Project Path="samples/Cases/CodeOnly/CodeOnly.csproj" />
+    <Project Path="samples/Cases/CodeWithHosts/CodeWithHosts.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AppHost.Tests/AppHost.Tests.csproj" />
   </Folder>

@@ -33,7 +33,7 @@ public class GatewayTests {
         using var inner = EncapsulatedApp();
         var output = new StringWriter();
 
-        var exit = await AppBuilder<DefaultApp>.WithHost(new ConsoleHost(output, new StringWriter()), ["tests", "ping", "--name", "bo"])
+        var exit = await AppBuilder<DefaultApp>.WithHost(new ConsoleHost(output, new StringWriter()), ["ping", "--name", "bo"])
             .WithStep(composition => composition.AddGateway(inner))
             .Run().Completion.WaitAsync(Wait);
 
@@ -51,7 +51,7 @@ public class GatewayTests {
         var result = await app.SendAsync(Operation.Of("nope"));
 
         Assert.That(result.Error?.Code, Is.EqualTo(Errors.NotFound));
-        Assert.That(result.Error?.Message, Does.Contain("tests/ping"));
+        Assert.That(result.Error?.Message, Does.Contain("The operations are: ping."));
         Assert.That(result.Error?.Message, Does.Not.Contain("calc/"));
     }
 
@@ -65,7 +65,7 @@ public class GatewayTests {
             .Run();
 
         var sum = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
-        var pong = await app.SendAsync(Operation.Of("tests/ping", ("name", "ann")));
+        var pong = await app.SendAsync(Operation.Of("ping", ("name", "ann")));
 
         Assert.That(sum.Value, Is.EqualTo(3d));
         Assert.That(seen.Results, Is.EqualTo(new object?[] { 3d }));
@@ -94,7 +94,7 @@ public class GatewayTests {
             .Run();
         using var http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
-        var pong = await http.GetAsync("/api/tests/ping?name=bo");
+        var pong = await http.GetAsync("/api/ping?name=bo");
 
         Assert.That((await pong.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("text").GetString(), Is.EqualTo("pong bo"));
         Assert.That(inner.GetRequiredService<InnerCalls>().Names, Is.EqualTo(new[] { "bo" }));

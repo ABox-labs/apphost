@@ -15,20 +15,23 @@ enum SlotKind {
 
 sealed record Slot(SlotKind Kind, ParameterInfo Parameter, OperationParameter? Value);
 
-// An entry with its parameters sorted into values, services and the cancel token.
+// A method as a target. Target is the delegate target; Service is the type that the scope gives.
+sealed record OperationMethod(string Name, string? Description, MethodInfo Method, object? Target, Type? Service, Effect Effect);
+
+// A method with its parameters sorted into values, services and the cancel token.
 sealed class BoundOperation {
-    BoundOperation(OperationEntry entry, IReadOnlyList<Slot> slots, OperationInfo info) {
-        Entry = entry;
+    BoundOperation(OperationMethod method, IReadOnlyList<Slot> slots, OperationInfo info) {
+        Method = method;
         Slots = slots;
         Info = info;
     }
 
-    public OperationEntry Entry { get; }
+    public OperationMethod Method { get; }
     public IReadOnlyList<Slot> Slots { get; }
     public OperationInfo Info { get; }
 
-    public static BoundOperation Of(OperationEntry entry, IServiceProviderIsService? isService) {
-        var slots = entry.Method.GetParameters().Select(parameter => {
+    public static BoundOperation Of(OperationMethod method, IServiceProviderIsService? isService) {
+        var slots = method.Method.GetParameters().Select(parameter => {
             if (parameter.ParameterType == typeof(CancellationToken)) {
                 return new Slot(SlotKind.Cancel, parameter, null);
             }
@@ -37,19 +40,19 @@ sealed class BoundOperation {
             }
             return new Slot(SlotKind.Value, parameter, OperationParameter.Of(parameter));
         }).ToList();
-        var info = new OperationInfo(entry.Name, entry.Description,
-            [.. slots.Where(s => s.Value is not null).Select(s => s.Value!)], ResultOf(entry.Method.ReturnType), entry.Effect);
-        return new BoundOperation(entry, slots, info);
+        var info = new OperationInfo(method.Name, method.Description,
+            [.. slots.Where(s => s.Value is not null).Select(s => s.Value!)], ResultOf(method.Method.ReturnType), method.Effect);
+        return new BoundOperation(method, slots, info);
     }
 
     // Each value binds with the serializer options, as the values of a command do.
-    public Result<object> Bind(Operation operation) {
+    public Result<object> Bind(JsonObject values) {
         var arguments = new object?[Slots.Count];
         for (var i = 0; i < Slots.Count; i++) {
             if (Slots[i].Value is not { } value) {
                 continue;
             }
-            var bound = BindValue(value, operation.Values, Slots[i].Parameter);
+            var bound = BindValue(value, values, Slots[i].Parameter);
             if (bound.Error is { } error) {
                 return error;
             }
@@ -95,10 +98,10 @@ sealed class BoundOperation {
                 _ => values[i],
             };
         }
-        var target = Entry.Service is { } service ? services.GetRequiredService(service) : Entry.Target;
+        var target = Method.Service is { } service ? services.GetRequiredService(service) : Method.Target;
         object? returned;
         try {
-            returned = Entry.Method.Invoke(target, arguments);
+            returned = Method.Method.Invoke(target, arguments);
         } catch (TargetInvocationException e) when (e.InnerException is { } inner) {
             ExceptionDispatchInfo.Capture(inner).Throw();
             throw;

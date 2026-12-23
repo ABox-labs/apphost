@@ -8,7 +8,17 @@
   <ItemGroup>
     <AdditionalFiles Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
     <CompilerVisibleProperty Include="AppHostTargetList" />
-    <!-- The library that a generated wrapper runs. -->
-    <CompilerVisibleProperty Include="AppHostLibrary" />
+    <CompilerVisibleProperty Include="AppHostHostedApp" />
+    <CompilerVisibleProperty Include="AppHostProjects" />
   </ItemGroup>
+
+  <!-- The assemblies of the referenced projects, also the indirect ones: the type scan reads them. -->
+  <Target Name="ListAppHostProjects" AfterTargets="ResolveAssemblyReferences" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun">
+    <ItemGroup>
+      <_AppHostProjectAssembly Include="@(ReferencePath->'%(Filename)')" Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <AppHostProjects>@(_AppHostProjectAssembly, ',')</AppHostProjects>
+    </PropertyGroup>
+  </Target>
 </Project>

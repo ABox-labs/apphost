@@ -39,7 +39,6 @@
     <!-- The default items skip the artifacts folder, and this file can be in it. -->
     <EnableDefaultItems>false</EnableDefaultItems>
     <AppHostManifest>$(AppHostManifest)</AppHostManifest>
-    <AppHostLibrary>$(AssemblyName)</AppHostLibrary>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />

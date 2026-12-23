@@ -21,5 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="../../samples/Calculator/Full/Calculator.Full.csproj" />
     <ProjectReference Include="../../src/Hosts/*/*.csproj" />
+    <!-- Each case runs as its own process: the manifest of an app is for the process. -->
+    <ProjectReference Include="../../samples/Cases/*/App/*.csproj;../../samples/Cases/*/*.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

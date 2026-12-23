@@ -6,15 +6,33 @@ using System.Text;
 
 namespace ABox.AppHost.Generators;
 
-// The manifest apphost.json: the hosts in the artifact and the composition of the app.
+// How AppHost finds the operations of the app. The manifest selects one kind.
+abstract class Discovery {
+    // The default: each handled command of ABox.Messages.
+    public sealed class Messages(string? groupRoot) : Discovery {
+        public string? GroupRoot => groupRoot;
+    }
+
+    // Each entry names a type or a method. The group is null for an entry with no group.
+    public sealed class Methods(IReadOnlyList<(string? Group, string Target)> entries) : Discovery {
+        public IReadOnlyList<(string? Group, string Target)> Entries => entries;
+    }
+
+    // A class or a method that lists the operations in code.
+    public sealed class Provider(string name) : Discovery {
+        public string Name => name;
+    }
+}
+
+// The manifest apphost.json: the app, the hosts in the artifact, the setup and the discovery.
 sealed class Manifest {
-    static readonly string[] Keys = ["hosts", "setup", "expose", "descriptors", "scan"];
+    static readonly string[] DiscoveryKeys = ["groupRoot", "methods", "provider"];
+    static readonly string[] Keys = ["hostedApp", "hosts", "setup", "discovery"];
 
     public IReadOnlyList<string>? Hosts { get; private set; }
     public string? Setup { get; private set; }
-    public IReadOnlyList<string> Descriptors { get; private set; } = [];
-    public IReadOnlyList<string> Scan { get; private set; } = [];
-    public IReadOnlyList<KeyValuePair<string, string>> Expose { get; private set; } = [];
+    public string? HostedApp { get; private set; }
+    public Discovery Discovery { get; private set; } = new Discovery.Messages(null);
 
     // Reads the manifest. A netstandard2.0 generator has no JSON library, so a small reader reads it.
     public static Manifest Read(string text) {
@@ -27,10 +45,9 @@ sealed class Manifest {
         }
         return new Manifest {
             Hosts = root.TryGetValue("hosts", out var hosts) ? Strings(hosts, "hosts") : null,
-            Setup = root.TryGetValue("setup", out var setup) ? setup as string ?? throw new FormatException("\"setup\" must be a string.") : null,
-            Descriptors = root.TryGetValue("descriptors", out var descriptors) ? Strings(descriptors, "descriptors") : [],
-            Scan = root.TryGetValue("scan", out var scan) ? Strings(scan, "scan") : [],
-            Expose = root.TryGetValue("expose", out var expose) ? Pairs(expose, "expose") : [],
+            Setup = Text(root, "setup"),
+            HostedApp = Text(root, "hostedApp"),
+            Discovery = root.TryGetValue("discovery", out var discovery) ? DiscoveryOf(discovery) : new Discovery.Messages(null),
         };
     }
 
@@ -43,14 +60,28 @@ sealed class Manifest {
         return result;
     }
 
-    static List<KeyValuePair<string, string>> Pairs(object? value, string name) {
-        var result = new List<KeyValuePair<string, string>>();
-        if (value is not Dictionary<string, object?> members) throw new FormatException($"\"{name}\" must be an object of strings.");
-        foreach (var member in members) {
-            result.Add(new(member.Key, member.Value as string ?? throw new FormatException($"\"{name}\" must be an object of strings.")));
+    static string? Text(Dictionary<string, object?> root, string name) =>
+        !root.TryGetValue(name, out var value) ? null
+        : value is string { Length: > 0 } text ? text
+        : throw new FormatException($"\"{name}\" must be a string.");
+
+    // "discovery" has one key at most: the key selects the kind.
+    static Discovery DiscoveryOf(object? value) {
+        if (value is not Dictionary<string, object?> members || members.Count > 1 || members.Keys.Any(key => !DiscoveryKeys.Contains(key))) {
+            throw new FormatException($"\"discovery\" must be an object with one of these keys: {string.Join(", ", DiscoveryKeys)}.");
         }
-        return result;
+        return members.TryGetValue("methods", out var methods) ? new Discovery.Methods(Targets(methods))
+            : Text(members, "provider") is { } provider ? new Discovery.Provider(provider)
+            : new Discovery.Messages(Text(members, "groupRoot"));
     }
+
+    // "methods" is a list of targets with no group, or an object: a group name, and one target or a list of targets.
+    static List<(string?, string)> Targets(object? value) => value switch {
+        List<object?> => [.. Strings(value, "methods").Select(target => ((string?)null, target))],
+        Dictionary<string, object?> groups => [.. groups.SelectMany(group =>
+            (group.Value is string one ? [one] : Strings(group.Value, "methods." + group.Key)).Select(target => ((string?)group.Key, target)))],
+        _ => throw new FormatException("\"methods\" must be a list of strings, or an object with a group name and its targets."),
+    };
 
     // Objects, lists, strings, numbers, true, false and null. Comments are not JSON and are an error.
     sealed class JsonReader(string text) {

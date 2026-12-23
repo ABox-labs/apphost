@@ -1,0 +1,9 @@
+{
+  "hostedApp": "../Library",
+  "hosts": ["Console", "Web", "Mcp"],
+  "discovery": {
+    "methods": {
+      "price": ["Shop.Pricing.Calculator.Total", "Shop.Pricing.Calculator.Discount"]
+    }
+  }
+}

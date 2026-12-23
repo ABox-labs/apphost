@@ -11,7 +11,7 @@ public class CalculatorApp : App {
         app.Services
             .AddSingleton<Calculator>()
             .AddSingleton<NoteBook>();              // the CallLog stage comes from the type scan
-        app.AddDescriptor<CalculatorOperations>()   // a descriptor: it maps library methods to operations
+        app.AddProvider<CalculatorOperations>()     // a provider: it maps library methods to operations
             .Expose<NotesOperations>();             // the [Operation] methods of an app class
     }
 

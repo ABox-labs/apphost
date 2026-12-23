@@ -12,8 +12,8 @@ namespace ABox.AppHost.Generators;
 
 // Writes AppHostRegistration.g.cs for a project with apphost.json:
 // - the hosts: each public, concrete AppHost subclass in the referenced host assemblies, filtered by "hosts";
-// - the composition: "descriptors", "scan" and "expose", as typed calls;
-// - the services: the call of the "setup" method.
+// - the services: the call of the "setup" method;
+// - the composition: the discovery and the type scan, as typed calls.
 // A new host needs no change here: it is a subclass of AppHost.
 [Generator(LanguageNames.CSharp)]
 public sealed class AppHostGenerator : IIncrementalGenerator {
@@ -21,10 +21,11 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
     const string HostBase = "ABox.AppHost.AppHost";
     const string ServicesType = "Microsoft.Extensions.DependencyInjection.IServiceCollection";
 
+    const string ProviderResult = "System.Collections.Generic.IReadOnlyDictionary<string, System.Delegate>";
+
     static readonly DiagnosticDescriptor NotValid = Rule("APPHOST001", "The manifest is not valid", "{0}: {1}");
     static readonly DiagnosticDescriptor NoHost = Rule("APPHOST002", "A host is not referenced",
         "The host '{0}' in {1} is not in a referenced assembly. The referenced hosts are: {2}.");
-    static readonly DiagnosticDescriptor NoType = Rule("APPHOST003", "A type is not found", "The type '{0}' in \"{1}\" of {2} is not found.");
     static readonly DiagnosticDescriptor SameName = Rule("APPHOST005", "Two hosts have the same name",
         "Two host classes have the name '{0}': {1}. Rename one of them.");
     static readonly DiagnosticDescriptor NoConstructor = Rule("APPHOST006", "A host has no public constructor without required parameters",
@@ -35,6 +36,14 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
     static readonly DiagnosticDescriptor NoSetup = Rule("APPHOST007", "The setup method is not found",
         "The setup '{0}' of {1} is not found. Give the full name of a static method with one parameter, IServiceCollection, for example Shop.Setup.AddShop.");
 
+    static readonly DiagnosticDescriptor NoTarget = Rule("APPHOST008", "An operation is not found",
+        "The operation '{0}' of {1} is not found. Give the full name of a type, or of one public method that has no overload, for example Shop.Orders.Place.");
+    static readonly DiagnosticDescriptor NoProvider = Rule("APPHOST009", "The provider is not valid",
+        "The provider '{0}' of {1} is not valid. Give the full name of a class that implements ABox.AppHost.IOperationProvider, or of a static method: IReadOnlyDictionary<string, Delegate> Name().");
+
+    static readonly DiagnosticDescriptor NoHostedApp = Rule("APPHOST010", "The hosted app needs the SDK",
+        "Nothing reads \"hostedApp\" of {0}. Use the MSBuild SDK ABox.AppHost.Sdk, or remove the key and reference the project of the app.");
+
     public void Initialize(IncrementalGeneratorInitializationContext context) {
         var manifests = context.AdditionalTextsProvider
             .Where(file => string.Equals(Path.GetFileName(file.Path), ManifestName, StringComparison.OrdinalIgnoreCase))
@@ -42,19 +51,20 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
             .Collect();
         // The build property AppHostTargets (for example -p:AppHostTargets=Console at publish) wins over "hosts".
         // The build gives it as AppHostTargetList, with commas: a semicolon starts a comment in .editorconfig.
-        // AppHostLibrary is the library of a generated wrapper. The composition scans it, as an entry of "scan".
+        // AppHostProjects has the assemblies of the referenced projects: the type scan reads the app and these projects.
+        // AppHostHostedApp is the project of "hostedApp", if the SDK read that key.
         var properties = context.AnalyzerConfigOptionsProvider.Select((options, _) =>
-            (Targets: Property(options.GlobalOptions, "AppHostTargetList"), Library: Property(options.GlobalOptions, "AppHostLibrary")));
+            (Targets: Property(options.GlobalOptions, "AppHostTargetList"), Projects: Property(options.GlobalOptions, "AppHostProjects"), HostedApp: Property(options.GlobalOptions, "AppHostHostedApp")));
         context.RegisterSourceOutput(manifests.Combine(properties).Combine(context.CompilationProvider), (output, input) => {
             var ((files, build), compilation) = input;
-            if (files.Length > 0) Write(output, files[0].Path, files[0].Text, build.Targets, build.Library, compilation);
+            if (files.Length > 0) Write(output, files[0].Path, files[0].Text, build.Targets, build.Projects, build.HostedApp, compilation);
         });
     }
 
     static string Property(AnalyzerConfigOptions options, string name) =>
         options.TryGetValue("build_property." + name, out var value) ? value : "";
 
-    static void Write(SourceProductionContext output, string path, string text, string targets, string library, Compilation compilation) {
+    static void Write(SourceProductionContext output, string path, string text, string targets, string projects, string hostedApp, Compilation compilation) {
         Manifest manifest;
         try {
             manifest = Manifest.Read(text);
@@ -62,19 +72,32 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
             output.ReportDiagnostic(Diagnostic.Create(NotValid, Location.None, path, e.Message));
             return;
         }
-        var listed = targets.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(name => name.Trim()).ToList();
+        if (manifest.HostedApp is not null && hostedApp.Length == 0) output.ReportDiagnostic(Diagnostic.Create(NoHostedApp, Location.None, path));
+        var listed = Names(targets);
         var hosts = SelectHosts(output, path, listed.Count > 0 ? listed : manifest.Hosts, ReferencedHosts(output, compilation));
         var compose = new List<string>();
-        // The services come first: Expose adds its type only if the setup did not.
+        // The services come first: a method adds its type only if the setup did not.
         if (manifest.Setup is { } setup && SetupCall(output, compilation, setup, path) is { } call) compose.Add(call);
-        foreach (var name in manifest.Descriptors) {
-            if (Type(output, compilation, name, "descriptors", path) is { } type) compose.Add($"app.AddDescriptor<{Display(type)}>();");
+        switch (manifest.Discovery) {
+            case Discovery.Messages { GroupRoot: { } root }:
+                compose.Add($"app.UseGroupRoot({Literal(root)});");
+                break;
+            case Discovery.Methods methods:
+                compose.Add("app.WithoutMessageIntegration();");
+                foreach (var (group, target) in methods.Entries) {
+                    if (ExposeCall(output, compilation, group, target, path) is { } expose) compose.Add(expose);
+                }
+                break;
+            case Discovery.Provider provider:
+                compose.Add("app.WithoutMessageIntegration();");
+                if (ProviderCall(output, compilation, provider.Name, path) is { } use) compose.Add(use);
+                break;
         }
-        foreach (var name in library.Length == 0 ? manifest.Scan : manifest.Scan.Append(library).Distinct()) {
-            compose.Add($"app.ScanTypes(global::System.Reflection.Assembly.Load({Literal(name)}));");
-        }
-        foreach (var pair in manifest.Expose) {
-            if (Type(output, compilation, pair.Value, "expose", path) is { } type) compose.Add($"app.Expose<{Display(type)}>({Literal(pair.Key)});");
+        // The handlers and the stages of the app: this assembly and the referenced projects, but not AppHost itself.
+        var scanned = Names(projects).Where(name => name != "ABox.AppHost" && !name.StartsWith("ABox.AppHost.", StringComparison.Ordinal)).ToList();
+        if (scanned.Count > 0) {
+            compose.Add("app.ScanTypes(typeof(AppHostRegistration).Assembly);");
+            compose.AddRange(scanned.Select(name => $"app.ScanTypes(global::System.Reflection.Assembly.Load({Literal(name)}));"));
         }
 
         var code = new StringBuilder()
@@ -167,13 +190,8 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
     // The call of the "setup" method: a static method with one parameter, IServiceCollection. The library knows only
     // the .NET interface.
     static string? SetupCall(SourceProductionContext output, Compilation compilation, string setup, string path) {
-        var name = setup.Trim();
-        var dot = name.LastIndexOf('.');
-        var method = dot <= 0 ? null : compilation.GetTypeByMetadataName(name.Substring(0, dot))?
-            .GetMembers(name.Substring(dot + 1)).OfType<IMethodSymbol>()
-            .FirstOrDefault(m => m is { IsStatic: true, IsGenericMethod: false, Parameters.Length: 1 }
-                && m.Parameters[0].Type.ToDisplayString() == ServicesType
-                && compilation.IsSymbolAccessibleWithin(m, compilation.Assembly));
+        var method = Methods(compilation, setup).FirstOrDefault(m => m is { IsStatic: true, IsGenericMethod: false, Parameters.Length: 1 }
+            && m.Parameters[0].Type.ToDisplayString() == ServicesType);
         if (method is null) {
             output.ReportDiagnostic(Diagnostic.Create(NoSetup, Location.None, setup, path));
             return null;
@@ -181,13 +199,43 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         return $"{Display(method.ContainingType)}.{method.Name}(app.Services);";
     }
 
-    static string Display(INamedTypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-
-    static INamedTypeSymbol? Type(SourceProductionContext output, Compilation compilation, string name, string section, string path) {
-        if (compilation.GetTypeByMetadataName(name.Trim()) is { } type) return type;
-        output.ReportDiagnostic(Diagnostic.Create(NoType, Location.None, name, section, path));
+    // An entry of "methods": a type gives all its operations, and a method gives one.
+    static string? ExposeCall(SourceProductionContext output, Compilation compilation, string? group, string target, string path) {
+        var groupText = group is null ? "null" : Literal(group);
+        if (compilation.GetTypeByMetadataName(target.Trim()) is { } type) return $"app.Expose(typeof({Display(type)}), {groupText});";
+        var methods = Methods(compilation, target).Where(method => method is { MethodKind: MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Public }).ToList();
+        if (methods.Count == 1) return $"app.Expose(typeof({Display(methods[0].ContainingType)}), {groupText}, {Literal(methods[0].Name)});";
+        output.ReportDiagnostic(Diagnostic.Create(NoTarget, Location.None, target, path));
         return null;
     }
+
+    // The provider: a class that implements the interface of AppHost, or a static method with only .NET types.
+    // The signature of the method is the contract of a library that does not know AppHost.
+    static string? ProviderCall(SourceProductionContext output, Compilation compilation, string name, string path) {
+        if (compilation.GetTypeByMetadataName(name.Trim()) is { TypeKind: TypeKind.Class, IsAbstract: false } type
+            && type.AllInterfaces.Any(i => i.ToDisplayString() == "ABox.AppHost.IOperationProvider")) {
+            return $"app.AddProvider<{Display(type)}>();";
+        }
+        if (Methods(compilation, name).FirstOrDefault(m => m is { IsStatic: true, IsGenericMethod: false, Parameters.Length: 0 }
+            && m.ReturnType.ToDisplayString() == ProviderResult) is { } method) {
+            return $"app.AddProvider({Display(method.ContainingType)}.{method.Name});";
+        }
+        output.ReportDiagnostic(Diagnostic.Create(NoProvider, Location.None, name, path));
+        return null;
+    }
+
+    static List<string> Names(string list) =>
+        [.. list.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(name => name.Trim()).Distinct()];
+
+    // The methods with the full name "Namespace.Type.Method" that the app can call.
+    static IEnumerable<IMethodSymbol> Methods(Compilation compilation, string fullName) {
+        var name = fullName.Trim();
+        var dot = name.LastIndexOf('.');
+        return dot <= 0 || compilation.GetTypeByMetadataName(name.Substring(0, dot)) is not { } type ? []
+            : type.GetMembers(name.Substring(dot + 1)).OfType<IMethodSymbol>().Where(m => compilation.IsSymbolAccessibleWithin(m, compilation.Assembly));
+    }
+
+    static string Display(INamedTypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
     static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 

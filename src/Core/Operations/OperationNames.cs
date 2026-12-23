@@ -2,9 +2,10 @@ namespace ABox.AppHost;
 
 using System.Text;
 
-// The one name rule. The canonical name is "group/name" in kebab case. Each transport shows it in its own form.
+// The one name rule. The canonical name is "group/name" in kebab case, or "name" for an operation with no group. Each transport shows it in its own form.
 public static class OperationNames {
-    public static string Of(string group, string name) => $"{Kebab(group)}/{Kebab(name)}";
+    public static string Of(string? group, string name) =>
+        string.IsNullOrEmpty(group) ? Kebab(name) : $"{Kebab(group)}/{Kebab(name)}";
 
     // The same rule as the keys of the serializer: "HTTPGet" is "http-get".
     public static string Kebab(string name) {

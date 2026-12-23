@@ -1,0 +1,7 @@
+{
+  "hostedApp": "../Library",
+  "hosts": ["Console", "Web", "Mcp"],
+  "discovery": {
+    "provider": "Shop.Warehouse.Operations.All"
+  }
+}

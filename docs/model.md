@@ -5,8 +5,9 @@ AppHost gives any .NET app or library one entry point: select a host, compose th
 ```text
 code outside the app ── IApp ──────┐
                                    ▼
-transport ── host subclass ──► AppHost routing ──► strategy ──► bus ──► handler ──► library
-                                                   (operation to message)
+transport ── host subclass ──► AppHost routing ──► catalog ──► bus ──► handler ──► library
+                                                     ▲
+                                                  providers
 code inside the app ── IApp (send, request a stop)
 ```
 
@@ -19,12 +20,16 @@ code inside the app ── IApp (send, request a stop)
 | `AppHost` | Hosting and routing; each subclass adds one transport |
 | `LocalHost` | A host with no transport, for tests and shells |
 | Wrapper | The app that the build of a library makes |
-| Manifest | `apphost.json`: hosts and composition, read at build time |
+| Manifest | `apphost.json`: hosted app, hosts, setup and discovery, read at build time |
 | Composition | The services and operations of the app |
 | `Operation` | A call from a transport: a name and JSON values |
 | `OperationInfo` | Name, parameters, result and effect of an operation |
-| Strategy | An `IOperationConverter`: gives operations, makes messages |
-| Gateway | A strategy for an app with its own container |
+| Hosted app | The project that AppHost runs, and the projects that it references |
+| Discovery | How AppHost finds the operations: messages, methods or a provider |
+| Provider | An `IOperationProvider`: lists operations, each a name and a method |
+| Catalog | The operations of all providers |
+| Group root | The namespace above the groups of the commands |
+| Gateway | A provider for an app with its own container |
 
 These concepts come from the Messages library of the core repo:
 
@@ -58,17 +63,19 @@ public interface IApp {
 
 - The holder of an app does not know the host. The library does not know AppHost.
 - `AppHost` owns the container, the scope of each send, and the routing. A subclass has only its transport.
-- A subclass sends through its channel. It never calls a strategy or the bus.
+- A subclass sends through its channel. It never calls a provider or the bus.
 - A process runs one host. An artifact can contain several, and `APPHOST_HOST` selects one.
 - The selection does not guess. A missing or unknown name gives an error and exit code 2.
 - The name of a host is its class name without `Host`.
 
 ## Operation
 
-- The key is `group/name` in kebab case. The effect is `Read`, `Write` or `Delete`. Both are host-neutral, and each host maps them to its own form.
+- The key is `group/name` in kebab case, or `name` for an operation with no group. The effect is `Read`, `Write` or `Delete`. Both are host-neutral, and each host maps them to its own form.
 - The values are JSON from the transport to the parameter. The command line and the URL query have only text, so AppHost reads that text by the type of the parameter.
-- Each operation and each message type has one owner. Two owners give the error `operation.ambiguous`.
-- All strategies bind values with the same serializer options.
+- Each full name has one target. Two operations with the same full name stop the start.
+- A short name that several groups have gives the error `operation.ambiguous`.
+- All values bind with the same serializer options.
+- The manifest selects one discovery. Code can add operations to it.
 
 ## Result
 
@@ -113,5 +120,6 @@ class VsaHost : AppHost { }
 
 - No architecture: no kernel, modules or rules. Reason: an architecture package adds them in the composition.
 - No custom routes. Reason: the key is the one route rule.
+- No connection to another message system. Reason: a provider calls it with one line for each operation.
 - No UI. Reason: a UI is a client of a host.
 - No two hosts in one process. Reason: two processes from one artifact cover the known cases.
