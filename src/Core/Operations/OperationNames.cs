@@ -1,24 +1,13 @@
 namespace ABox.AppHost;
 
-using System.Text;
+using System.Text.Json;
 
 // The one name rule. The canonical name is "group/name" in kebab case, or "name" for an operation with no group. Each transport shows it in its own form.
 public static class OperationNames {
     public static string Of(string? group, string name) =>
         string.IsNullOrEmpty(group) ? Kebab(name) : $"{Kebab(group)}/{Kebab(name)}";
 
-    // The same rule as the keys of the serializer: "HTTPGet" is "http-get".
-    public static string Kebab(string name) {
-        var text = new StringBuilder();
-        for (var i = 0; i < name.Length; i++) {
-            var nextIsLower = i + 1 < name.Length && char.IsLower(name[i + 1]);
-            if (i > 0 && char.IsUpper(name[i]) && char.IsLetterOrDigit(name[i - 1]) && (!char.IsUpper(name[i - 1]) || nextIsLower)) {
-                text.Append('-');
-            }
-            text.Append(char.ToLowerInvariant(name[i]));
-        }
-        return text.ToString();
-    }
+    public static string Kebab(string name) => JsonNamingPolicy.KebabCaseLower.ConvertName(name);
 
     public static string Cli(string name) => name.Replace('/', ' ');
 
