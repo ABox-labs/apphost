@@ -1,10 +1,19 @@
 namespace Shop.Pricing;
 
-public sealed class Calculator {
-    public decimal Total(decimal price, int count) => price * count;
+public sealed class Calculator
+{
+    public decimal Total(decimal price, int count)
+    {
+        return price * count;
+    }
 
-    public decimal Discount(decimal price, decimal percent) => price - price * percent / 100;
+    public decimal Discount(decimal price, decimal percent)
+    {
+        return price - price * percent / 100;
+    }
 
-    // The manifest does not list this method, so no host can call it.
-    public decimal Round(decimal price) => decimal.Round(price, 2);
+    public decimal Round(decimal price)
+    {
+        return decimal.Round(price, 2);
+    }
 }

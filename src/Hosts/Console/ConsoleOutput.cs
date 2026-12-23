@@ -1,17 +1,19 @@
-namespace ABox.AppHost.Hosts;
-
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-// Writes help, errors and results as text. A simple value is its text; another value is indented JSON.
-sealed class ConsoleOutput(TextWriter output, TextWriter error) {
-    static readonly JsonSerializerOptions Indented = new(OperationJson.Options) { WriteIndented = true };
+namespace ABox.AppHost.Hosts;
 
-    public void Help(IReadOnlyList<OperationInfo> operations) {
-        var text = new StringBuilder("Operations:\n");
-        foreach (var operation in operations) {
-            var values = string.Join(" ", operation.Parameters.Select(p =>
+internal sealed class ConsoleOutput(TextWriter output, TextWriter error)
+{
+    private static readonly JsonSerializerOptions indented = new(OperationJson.Options) { WriteIndented = true };
+
+    public void Help(IReadOnlyList<OperationInfo> operations)
+    {
+        StringBuilder text = new StringBuilder("Operations:\n");
+        foreach(OperationInfo operation in operations)
+        {
+            string values = string.Join(" ", operation.Parameters.Select(p =>
                 p.Required ? $"--{p.Name} <{p.Type.Name}>" : $"[--{p.Name} <{p.Type.Name}>]"));
             text.Append($"  {OperationNames.Cli(operation.Name)} {values}".TrimEnd());
             text.Append(operation.Description is { } description ? $"\n      {description}\n" : "\n");
@@ -19,20 +21,31 @@ sealed class ConsoleOutput(TextWriter output, TextWriter error) {
         output.Write(text.ToString());
     }
 
-    public void Error(Error failed) => error.WriteLine($"{failed.Code}: {failed.Message}");
+    public void Error(Error failed)
+    {
+        error.WriteLine($"{failed.Code}: {failed.Message}");
+    }
 
-    public async Task ResultAsync(IMessageResult result) {
-        if (result.Error is { } failed) {
+    public async Task ResultAsync(IMessageResult result)
+    {
+        if(result.Error is { } failed)
+        {
             await error.WriteLineAsync($"{failed.Code}: {failed.Message}").ConfigureAwait(false);
-        } else if (Text(result.Value) is { } text) {
+        }
+        else if(Text(result.Value) is { } text)
+        {
             await output.WriteLineAsync(text).ConfigureAwait(false);
         }
     }
 
-    static string? Text(object? value) => value switch {
-        null or Unit => null,
-        string text => text,
-        _ when value.GetType().IsPrimitive || value is decimal => Convert.ToString(value, CultureInfo.InvariantCulture),
-        _ => JsonSerializer.Serialize(value, value.GetType(), Indented),
-    };
+    private static string? Text(object? value)
+    {
+        return value switch
+        {
+            null or Unit => null,
+            string text => text,
+            _ when value.GetType().IsPrimitive || value is decimal => Convert.ToString(value, CultureInfo.InvariantCulture),
+            _ => JsonSerializer.Serialize(value, value.GetType(), indented),
+        };
+    }
 }

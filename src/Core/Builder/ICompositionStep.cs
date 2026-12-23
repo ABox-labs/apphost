@@ -1,6 +1,6 @@
 namespace ABox.AppHost;
 
-// One step of the composition, after the composition of the app. For a custom builder or a test.
-public interface ICompositionStep {
+public interface ICompositionStep
+{
     void Apply(AppComposition composition);
 }

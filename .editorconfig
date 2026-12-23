@@ -1,0 +1,229 @@
+# The format and style rules of all ABox repositories. EnforceCodeStyleInBuild makes the build report them.
+# A base file: change it only in ABox-labs/core (docs/guidelines.md there). Put an exception in the .editorconfig of a subfolder.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,props,targets,csproj,slnx,xml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+# Formatting
+dotnet_diagnostic.IDE0055.severity = suggestion
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_new_line_before_members_in_object_initializers = true
+csharp_new_line_before_members_in_anonymous_types = true
+csharp_new_line_between_query_expression_clauses = true
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_indent_block_contents = true
+csharp_indent_braces = false
+csharp_indent_case_contents_when_block = false
+csharp_space_after_cast = false
+csharp_space_after_keywords_in_control_flow_statements = false
+csharp_space_between_parentheses = false
+csharp_space_before_colon_in_inheritance_clause = false
+csharp_space_after_colon_in_inheritance_clause = true
+csharp_space_between_method_declaration_parameter_list_parentheses = false
+csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
+csharp_space_between_method_declaration_name_and_open_parenthesis = false
+csharp_space_between_method_call_parameter_list_parentheses = false
+csharp_space_between_method_call_empty_parameter_list_parentheses = false
+csharp_space_between_method_call_name_and_opening_parenthesis = false
+csharp_space_after_comma = true
+csharp_space_before_comma = false
+csharp_space_after_dot = false
+csharp_space_before_dot = false
+csharp_space_after_semicolon_in_for_statement = true
+csharp_space_before_semicolon_in_for_statement = false
+csharp_space_around_declaration_statements = false
+csharp_space_before_open_square_brackets = false
+csharp_space_between_empty_square_brackets = false
+csharp_space_between_square_brackets = false
+csharp_preserve_single_line_statements = false
+csharp_preserve_single_line_blocks = true
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# Code style
+# IDE0001: Simplify name
+dotnet_diagnostic.IDE0001.severity = suggestion
+# IDE0002: Simplify member access
+dotnet_diagnostic.IDE0002.severity = suggestion
+# IDE0003: Name can be simplified
+dotnet_style_qualification_for_field = false
+dotnet_style_qualification_for_property = false
+dotnet_style_qualification_for_method = false
+dotnet_style_qualification_for_event = false
+dotnet_diagnostic.IDE0003.severity = suggestion
+# IDE0004: Remove unnecessary cast
+dotnet_diagnostic.IDE0004.severity = suggestion
+# IDE0005: Remove unnecessary import
+dotnet_diagnostic.IDE0005.severity = warning
+# IDE0007: Use var instead of explicit type
+csharp_style_var_for_built_in_types = false
+csharp_style_var_when_type_is_apparent = false
+csharp_style_var_elsewhere = false
+dotnet_diagnostic.IDE0007.severity = warning
+# IDE0008: Use explicit type instead of var
+dotnet_diagnostic.IDE0008.severity = warning
+# IDE0009: Member access should be qualified
+dotnet_diagnostic.IDE0009.severity = warning
+# IDE0011: Add braces
+csharp_prefer_braces = when_multiline
+dotnet_diagnostic.IDE0011.severity = warning
+# IDE0016: Use throw expression
+csharp_style_throw_expression = true
+dotnet_diagnostic.IDE0016.severity = warning
+# IDE0017: Use object initializers
+dotnet_style_object_initializer = false
+dotnet_diagnostic.IDE0017.severity = suggestion
+# IDE0018: Inline variable declaration
+csharp_style_inlined_variable_declaration = true
+dotnet_diagnostic.IDE0018.severity = suggestion
+# IDE0019: Use pattern matching to avoid as followed by a null check
+csharp_style_pattern_matching_over_as_with_null_check = true
+dotnet_diagnostic.IDE0019.severity = warning
+# IDE0020: Use pattern matching to avoid is check followed by a cast (with variable)
+csharp_style_pattern_matching_over_is_with_cast_check = true
+dotnet_diagnostic.IDE0020.severity = warning
+# IDE0021: Use expression body for constructors
+csharp_style_expression_bodied_constructors = false
+dotnet_diagnostic.IDE0021.severity = warning
+# IDE0022: Use expression body for methods
+csharp_style_expression_bodied_methods = false
+dotnet_diagnostic.IDE0022.severity = warning
+# IDE0023: Use expression body for conversion operators
+csharp_style_expression_bodied_operators = when_on_single_line
+dotnet_diagnostic.IDE0023.severity = warning
+# IDE0024: Use expression body for operators
+dotnet_diagnostic.IDE0024.severity = warning
+# IDE0025: Use expression body for properties
+csharp_style_expression_bodied_properties = when_on_single_line
+dotnet_diagnostic.IDE0025.severity = warning
+# IDE0026: Use expression body for indexers
+csharp_style_expression_bodied_indexers = when_on_single_line
+dotnet_diagnostic.IDE0026.severity = warning
+# IDE0027: Use expression body for accessors
+csharp_style_expression_bodied_accessors = when_on_single_line
+dotnet_diagnostic.IDE0027.severity = warning
+# IDE0028: Use collection initializers
+dotnet_style_prefer_collection_expression = false
+dotnet_diagnostic.IDE0028.severity = warning
+# IDE0029: Null check can be simplified
+dotnet_style_coalesce_expression = true
+dotnet_diagnostic.IDE0029.severity = warning
+# IDE0030: Null check can be simplified
+dotnet_diagnostic.IDE0030.severity = warning
+# IDE0031: Use null propagation
+dotnet_style_null_propagation = true
+dotnet_diagnostic.IDE0031.severity = warning
+# IDE0032: Use auto property
+dotnet_style_prefer_auto_properties = false
+dotnet_diagnostic.IDE0032.severity = warning
+# IDE0033: Use explicitly provided tuple name
+dotnet_style_explicit_tuple_names = true
+# IDE0034: Simplify default expression
+csharp_prefer_simple_default_expression = true
+dotnet_diagnostic.IDE0034.severity = suggestion
+# IDE0035: Remove unreachable code
+dotnet_diagnostic.IDE0035.severity = warning
+# IDE0036: Order modifiers
+csharp_preferred_modifier_order = public,private,protected,internal,file,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async
+dotnet_diagnostic.IDE0036.severity = warning
+# IDE0038: Use pattern matching to avoid is check followed by a cast (without variable)
+dotnet_diagnostic.IDE0038.severity = warning
+# IDE0039: Use local function instead of lambda
+csharp_style_prefer_local_over_anonymous_function = true
+dotnet_diagnostic.IDE0039.severity = warning
+# IDE0040: Add accessibility modifiers
+dotnet_style_require_accessibility_modifiers = for_non_interface_members
+dotnet_diagnostic.IDE0040.severity = warning
+# IDE0049: Use language keywords instead of framework type names for type references
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
+dotnet_diagnostic.IDE0049.severity = warning
+# IDE0051: Remove unused private member
+dotnet_diagnostic.IDE0051.severity = warning
+# IDE0052: Remove unread private member
+dotnet_diagnostic.IDE0052.severity = warning
+# IDE0059: Remove unnecessary value assignment
+csharp_style_unused_value_assignment_preference = discard_variable
+dotnet_diagnostic.IDE0059.severity = warning
+# IDE0060: Remove unused parameter
+dotnet_code_quality_unused_parameters = all
+dotnet_diagnostic.IDE0060.severity = warning
+# IDE0065: using directive placement
+csharp_using_directive_placement = outside_namespace
+dotnet_diagnostic.IDE0065.severity = warning
+# IDE0130: Namespace does not match folder structure
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0130.severity = warning
+# IDE0161: Use file-scoped namespace
+csharp_style_namespace_declarations = file_scoped
+dotnet_diagnostic.IDE0161.severity = warning
+# IDE1006: Naming styles
+dotnet_diagnostic.IDE1006.severity = warning
+# IDE2000: Avoid multiple blank lines
+dotnet_style_allow_multiple_blank_lines_experimental = false
+dotnet_diagnostic.IDE2000.severity = warning
+# IDE2002: Consecutive braces must not have blank line between them
+csharp_style_allow_blank_lines_between_consecutive_braces_experimental = false
+dotnet_diagnostic.IDE2002.severity = warning
+
+# Code quality
+# CA1052: Static holder types should be sealed
+dotnet_diagnostic.CA1052.severity = warning
+# CA1716: Identifiers should not match keywords
+dotnet_diagnostic.CA1716.severity = none
+# CA1812: Avoid uninstantiated internal classes
+dotnet_diagnostic.CA1812.severity = warning
+# CA1822: Mark members as static
+dotnet_diagnostic.CA1822.severity = none
+
+# Naming rules and other rule settings
+dotnet_code_quality.CA1052.api_surface = all
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.i_pascal.capitalization = pascal_case
+dotnet_naming_style.i_pascal.required_prefix = I
+dotnet_naming_style.t_pascal.capitalization = pascal_case
+dotnet_naming_style.t_pascal.required_prefix = T
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
+dotnet_naming_symbols.constants.applicable_kinds = field, local
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_symbols.types_and_members.applicable_kinds = class, struct, enum, delegate, method, property, event, local_function
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_symbols.locals_and_parameters.applicable_kinds = parameter, local
+dotnet_naming_rule.interfaces.symbols = interfaces
+dotnet_naming_rule.interfaces.style = i_pascal
+dotnet_naming_rule.interfaces.severity = warning
+dotnet_naming_rule.type_parameters.symbols = type_parameters
+dotnet_naming_rule.type_parameters.style = t_pascal
+dotnet_naming_rule.type_parameters.severity = warning
+dotnet_naming_rule.constants.symbols = constants
+dotnet_naming_rule.constants.style = pascal
+dotnet_naming_rule.constants.severity = warning
+dotnet_naming_rule.types_and_members.symbols = types_and_members
+dotnet_naming_rule.types_and_members.style = pascal
+dotnet_naming_rule.types_and_members.severity = warning
+dotnet_naming_rule.private_fields.symbols = private_fields
+dotnet_naming_rule.private_fields.style = camel
+dotnet_naming_rule.private_fields.severity = warning
+dotnet_naming_rule.locals_and_parameters.symbols = locals_and_parameters
+dotnet_naming_rule.locals_and_parameters.style = camel
+dotnet_naming_rule.locals_and_parameters.severity = warning

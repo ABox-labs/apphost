@@ -1,6 +1,7 @@
 namespace ABox.AppHost;
 
-public enum AppState {
+public enum AppState
+{
     Stopped,
     Starting,
     Running,

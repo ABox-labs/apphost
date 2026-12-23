@@ -1,113 +1,140 @@
-namespace ABox.AppHost;
-
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using ABox.Serialization;
+using ABox.TypeScan;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using ABox.Serialization;
-using ABox.TypeScan;
 
-// The execution root: it makes one app, composes its services and runs it on one host.
-public sealed class AppBuilder<TApp> where TApp : App {
-    readonly AppHost host;
-    readonly List<ICompositionStep> steps = [];
-    Func<IServiceCollection, IServiceProvider>? container;
-    Func<TApp> create = Create;
-    int ran;
+namespace ABox.AppHost;
 
-    AppBuilder(AppHost host) {
+public sealed class AppBuilder<TApp> where TApp : App
+{
+    private readonly AppHost host;
+    private readonly List<ICompositionStep> steps = [];
+    private Func<IServiceCollection, IServiceProvider>? container;
+    private Func<TApp> create = Create;
+    private int ran;
+
+    private AppBuilder(AppHost host)
+    {
         this.host = host;
     }
 
-    // The host and the command line of the app. The host reads the command line in its Configure.
-    public static AppBuilder<TApp> WithHost(AppHost host, string[]? args = null) {
+    public static AppBuilder<TApp> WithHost(AppHost host, string[]? args = null)
+    {
         ArgumentNullException.ThrowIfNull(host);
         host.Claim();
         host.UseArgs(args ?? []);
         return new AppBuilder<TApp>(host);
     }
 
-    // Selects the host of the artifact with APPHOST_HOST, and adds the composition of the manifest.
-    public static AppBuilder<TApp> Create(string[] args) =>
-        Create(args, Environment.GetEnvironmentVariable(AppBuilder.HostVariable), AppBuilder.Hosts);
+    public static AppBuilder<TApp> Create(string[] args)
+    {
+        return Create(args, Environment.GetEnvironmentVariable(AppBuilder.HostVariable), AppBuilder.Hosts);
+    }
 
-    // Selects the host with this name from these hosts. A failed selection runs no app: it exits with code 2.
-    public static AppBuilder<TApp> Create(string[] args, string? hostName, IReadOnlyList<HostOption> hosts) {
+    public static AppBuilder<TApp> Create(string[] args, string? hostName, IReadOnlyList<HostOption> hosts)
+    {
         ArgumentNullException.ThrowIfNull(args);
-        var selected = HostOption.Select(hosts, hostName, out var error);
-        var builder = WithHost(selected is null ? new NoHost(error) : selected.Create(), args);
-        foreach (var compose in AppBuilder.Compositions) {
+        HostOption? selected = HostOption.Select(hosts, hostName, out string? error);
+        AppBuilder<TApp> builder = WithHost(selected is null ? new NoHost(error) : selected.Create(), args);
+        foreach(Action<AppComposition> compose in AppBuilder.Compositions)
+        {
             builder.WithStep(compose);
         }
         return builder;
     }
 
-    public AppBuilder<TApp> WithServices(Action<IServiceCollection> configure) {
+    public AppBuilder<TApp> WithServices(Action<IServiceCollection> configure)
+    {
         ArgumentNullException.ThrowIfNull(configure);
         return WithStep(new Step(app => configure(app.Services)));
     }
 
-    public AppBuilder<TApp> WithStep(ICompositionStep step) {
+    public AppBuilder<TApp> WithStep(ICompositionStep step)
+    {
         steps.Add(step ?? throw new ArgumentNullException(nameof(step)));
         return this;
     }
 
-    public AppBuilder<TApp> WithStep(Action<AppComposition> apply) {
+    public AppBuilder<TApp> WithStep(Action<AppComposition> apply)
+    {
         ArgumentNullException.ThrowIfNull(apply);
         return WithStep(new Step(apply));
     }
 
-    // The container is a choice, the same for each host: a function that builds a provider from the service collection.
-    public AppBuilder<TApp> WithContainer(Func<IServiceCollection, IServiceProvider> build) {
+    public AppBuilder<TApp> WithContainer(Func<IServiceCollection, IServiceProvider> build)
+    {
         container = build ?? throw new ArgumentNullException(nameof(build));
         return this;
     }
 
-    // The same choice with the standard factory of a container package.
     public AppBuilder<TApp> WithContainer<TContainer>(
-        IServiceProviderFactory<TContainer> factory, Action<TContainer>? configure = null) where TContainer : notnull {
+        IServiceProviderFactory<TContainer> factory, Action<TContainer>? configure = null) where TContainer : notnull
+    {
         ArgumentNullException.ThrowIfNull(factory);
-        return WithContainer(services => {
-            var builder = factory.CreateBuilder(services);
+        return WithContainer(services =>
+        {
+            TContainer builder = factory.CreateBuilder(services);
             configure?.Invoke(builder);
             return factory.CreateServiceProvider(builder);
         });
     }
 
-    // The same verbs as AppComposition, so the minimal level needs no lambda.
-    public AppBuilder<TApp> Expose<TTarget>(string? group = null, params string[] methods) where TTarget : class =>
-        WithStep(new Step(app => app.Expose<TTarget>(group, methods)));
+    public AppBuilder<TApp> Expose<TTarget>(string? group = null, params string[] methods) where TTarget : class
+    {
+        return WithStep(new Step(app => app.Expose<TTarget>(group, methods)));
+    }
 
-    public AppBuilder<TApp> AddProvider<TProvider>() where TProvider : class, IOperationProvider =>
-        WithStep(new Step(app => app.AddProvider<TProvider>()));
+    public AppBuilder<TApp> AddProvider<TProvider>() where TProvider : class, IOperationProvider
+    {
+        return WithStep(new Step(app => app.AddProvider<TProvider>()));
+    }
 
-    public AppBuilder<TApp> UseGroupRoot(string root) => WithStep(new Step(app => app.UseGroupRoot(root)));
+    public AppBuilder<TApp> UseGroupRoot(string root)
+    {
+        return WithStep(new Step(app => app.UseGroupRoot(root)));
+    }
 
-    public AppBuilder<TApp> AddOperation(string name, Delegate run) => WithStep(new Step(app => app.AddOperation(name, run)));
+    public AppBuilder<TApp> AddOperation(string name, Delegate run)
+    {
+        return WithStep(new Step(app => app.AddOperation(name, run)));
+    }
 
-    public AppBuilder<TApp> AddOperation(string name, string? description, Delegate run, Effect effect = Effect.Write) =>
-        WithStep(new Step(app => app.AddOperation(name, description, run, effect)));
+    public AppBuilder<TApp> AddOperation(string name, string? description, Delegate run, Effect effect = Effect.Write)
+    {
+        return WithStep(new Step(app => app.AddOperation(name, description, run, effect)));
+    }
 
-    public AppBuilder<TApp> ScanTypes(params Assembly[] assemblies) => WithStep(new Step(app => app.ScanTypes(assemblies)));
+    public AppBuilder<TApp> ScanTypes(params Assembly[] assemblies)
+    {
+        return WithStep(new Step(app => app.ScanTypes(assemblies)));
+    }
 
-    public AppBuilder<TApp> WithApp(Func<TApp> factory) {
+    public AppBuilder<TApp> WithApp(Func<TApp> factory)
+    {
         create = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public TApp Run() {
-        if (Interlocked.Exchange(ref ran, 1) == 1) {
+    public TApp Run()
+    {
+        if(Interlocked.Exchange(ref ran, 1) == 1)
+        {
             throw new InvalidOperationException($"This AppBuilder already ran {typeof(TApp).Name}. Make a new AppBuilder for the next run.");
         }
         TApp app;
         IServiceProvider provider;
-        try {
+        try
+        {
             app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
-            var services = host.NewServices();
+            IServiceCollection services = host.NewServices();
             Compose(app, services);
             provider = host.NewProvider(services, container);
-        } catch {
+        }
+        catch
+        {
             host.Dispose();
             throw;
         }
@@ -115,54 +142,67 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return app;
     }
 
-    // The fixed order: host, app, steps, then the defaults. Each default uses TryAdd, so a registration of the app
-    // replaces it. The app removes the default provider with
-    // WithoutMessageIntegration.
-    void Compose(TApp app, IServiceCollection services) {
+    private void Compose(TApp app, IServiceCollection services)
+    {
         host.AddServices(services);
-        var composition = new AppComposition(services);
+        AppComposition composition = new AppComposition(services);
         app.Compose(composition);
-        foreach (var step in steps) {
+        foreach(ICompositionStep step in steps)
+        {
             step.Apply(composition);
         }
         services.TryAddSingleton(host.ReadArguments());
         services.AddSingleton<IApp>(app);
-        if (services.LastOrDefault(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf)?.ImplementationInstance is not TypesOf types) {
-            var scan = services.LastOrDefault(d => d.ImplementationInstance is ScanList)?.ImplementationInstance as ScanList;
-            services.AddTypeScan(scan is null ? TypeScopes.Default(typeof(TApp)) : TypeScopes.Of(scan.Assemblies));
+        if(services.LastOrDefault(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf)?.ImplementationInstance is not TypesOf types)
+        {
+            services.AddTypeScan(services.LastOrDefault(d => d.ImplementationInstance is ScanList)?.ImplementationInstance is ScanList scan
+                ? TypeScopes.Of(scan.Assemblies)
+                : TypeScopes.Default(typeof(TApp)));
             types = (TypesOf)services.Last(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf).ImplementationInstance!;
         }
         services.AddSerializer(types);
         services.AddBus();
-        if (!services.Any(d => d.ServiceType == typeof(NoMessages))) {
+        if(!services.Any(d => d.ServiceType == typeof(NoMessages)))
+        {
             services.AddSingleton<IOperationProvider>(p => new MessageProvider(
                 p.GetRequiredService<ISerializer>(), p.GetRequiredService<TypesOf>(), p.GetRequiredService<Pipelines>(), p.GetService<GroupRoot>()));
         }
-        if (!services.HasPipeline(typeof(OperationCall))) {
+        if(!services.HasPipeline(typeof(OperationCall)))
+        {
             services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
         }
         services.AddSingleton<OperationCatalog>();
-        if (!services.Any(d => d.ServiceType == typeof(ILoggerFactory))) {
+        if(!services.Any(d => d.ServiceType == typeof(ILoggerFactory)))
+        {
             services.AddLogging();
         }
     }
 
-    static TApp Create() {
-        var constructor = typeof(TApp).IsAbstract ? null : typeof(TApp).GetConstructor(
+    private static TApp Create()
+    {
+        ConstructorInfo? constructor = typeof(TApp).IsAbstract ? null : typeof(TApp).GetConstructor(
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-        if (constructor is null) {
+        if(constructor is null)
+        {
             throw new InvalidOperationException(
                 $"{typeof(TApp).Name} has no constructor with no parameters. Give one with WithApp(() => new {typeof(TApp).Name}(...)).");
         }
-        try {
+        try
+        {
             return (TApp)constructor.Invoke(null);
-        } catch (TargetInvocationException e) when (e.InnerException is { } inner) {
+        }
+        catch(TargetInvocationException e) when(e.InnerException is { } inner)
+        {
             ExceptionDispatchInfo.Capture(inner).Throw();
             throw;
         }
     }
 
-    sealed class Step(Action<AppComposition> apply) : ICompositionStep {
-        public void Apply(AppComposition composition) => apply(composition);
+    private sealed class Step(Action<AppComposition> apply): ICompositionStep
+    {
+        public void Apply(AppComposition composition)
+        {
+            apply(composition);
+        }
     }
 }

@@ -1,9 +1,11 @@
 namespace ABox.AppHost.Tests;
 
-public class LifecycleTests {
+public class LifecycleTests
+{
     [Test]
-    public async Task Stop_gives_the_exit_code_to_Completion() {
-        var app = ProbeApp.On(new LocalHost()).Run();
+    public async Task Stop_gives_the_exit_code_to_Completion()
+    {
+        ProbeApp app = ProbeApp.On(new LocalHost()).Run();
 
         app.Stop(4);
 
@@ -12,26 +14,28 @@ public class LifecycleTests {
     }
 
     [Test]
-    public async Task RequestStop_in_an_operation_stops_the_app_with_its_code() {
-        var app = ProbeApp.On(new LocalHost())
+    public async Task RequestStop_in_an_operation_stops_the_app_with_its_code()
+    {
+        ProbeApp app = ProbeApp.On(new LocalHost())
             .AddOperation("app/quit", (IApp control, int code) => control.RequestStop(code))
             .Run();
 
-        var result = await app.SendAsync(Operation.Of("app/quit", ("code", "3")));
+        IMessageResult result = await app.SendAsync(Operation.Of("app/quit", ("code", "3")));
 
         Assert.That(result.Error, Is.Null);
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(3));
     }
 
     [Test]
-    public async Task RequestStop_returns_before_the_end_of_the_app() {
-        var gate = new TaskCompletionSource();
-        var app = ProbeApp.On(new LocalHost()).AddOperation("app/wait", () => gate.Task).Run();
-        var send = app.SendAsync(Operation.Of("app/wait"));
+    public async Task RequestStop_returns_before_the_end_of_the_app()
+    {
+        TaskCompletionSource gate = new TaskCompletionSource();
+        ProbeApp app = ProbeApp.On(new LocalHost()).AddOperation("app/wait", () => gate.Task).Run();
+        Task<IMessageResult> send = app.SendAsync(Operation.Of("app/wait"));
 
         app.RequestStop(3);
         app.RequestStop(4);
-        var ended = app.Completion.IsCompleted;
+        bool ended = app.Completion.IsCompleted;
         gate.SetResult();
         await send;
 
@@ -40,37 +44,41 @@ public class LifecycleTests {
     }
 
     [Test]
-    public async Task IApp_in_the_container_is_the_app() {
-        await using var app = ProbeApp.On(new LocalHost()).Run();
+    public async Task IApp_in_the_container_is_the_app()
+    {
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).Run();
 
         Assert.That(app.Provider.GetService(typeof(IApp)), Is.SameAs(app));
     }
 
     [Test]
-    public async Task Stop_in_a_send_does_not_wait_for_itself() {
+    public async Task Stop_in_a_send_does_not_wait_for_itself()
+    {
         ProbeApp? app = null;
         app = ProbeApp.On(new LocalHost())
             .AddOperation("app/stop", () => app!.Stop(5))
             .Run();
 
-        var result = await app.SendAsync(Operation.Of("app/stop")).WaitAsync(TimeSpan.FromSeconds(5));
+        IMessageResult result = await app.SendAsync(Operation.Of("app/stop")).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.That(result.Error, Is.Null);
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(5));
     }
 
     [Test]
-    public async Task The_stop_waits_for_the_sends_that_run() {
-        var started = new TaskCompletionSource();
-        var app = ProbeApp.On(new LocalHost())
-            .AddOperation("app/slow", async () => {
+    public async Task The_stop_waits_for_the_sends_that_run()
+    {
+        TaskCompletionSource started = new TaskCompletionSource();
+        ProbeApp app = ProbeApp.On(new LocalHost())
+            .AddOperation("app/slow", async () =>
+            {
                 started.SetResult();
                 await Task.Delay(200);
                 return "done";
             })
             .Run();
 
-        var send = app.SendAsync(Operation.Of("app/slow"));
+        Task<IMessageResult> send = app.SendAsync(Operation.Of("app/slow"));
         await started.Task;
         app.Stop();
 
@@ -79,26 +87,30 @@ public class LifecycleTests {
     }
 
     [Test]
-    public void A_host_is_for_one_app() {
-        var host = new LocalHost();
+    public void A_host_is_for_one_app()
+    {
+        LocalHost host = new LocalHost();
         ProbeApp.On(host).Run().Stop();
 
         Assert.Throws<InvalidOperationException>(() => AppBuilder<ProbeApp>.WithHost(host));
     }
 
     [Test]
-    public async Task A_stop_request_in_OnStart_runs_after_Run() {
-        var app = AppBuilder<StopsAtStart>.WithHost(new LocalHost()).Run();
+    public async Task A_stop_request_in_OnStart_runs_after_Run()
+    {
+        StopsAtStart app = AppBuilder<StopsAtStart>.WithHost(new LocalHost()).Run();
 
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(7));
     }
 
     [Test]
-    public async Task A_stop_posts_to_the_app_thread_when_the_app_has_one() {
-        var thread = new SingleThread();
-        var app = await thread.Run(() => ProbeApp.On(new LocalHost()).Run());
+    public async Task A_stop_posts_to_the_app_thread_when_the_app_has_one()
+    {
+        SingleThread thread = new SingleThread();
+        ProbeApp app = await thread.Run(() => ProbeApp.On(new LocalHost()).Run());
 
-        var code = await Task.Run(() => {
+        int code = await Task.Run(() =>
+        {
             app.Stop(2);
             return app.Completion;
         });
@@ -107,31 +119,43 @@ public class LifecycleTests {
         Assert.That(thread.Ran, Is.GreaterThan(1));
     }
 
-    sealed class StopsAtStart : App {
-        protected override void OnStart() => Stop(7);
+    private sealed class StopsAtStart: App
+    {
+        protected override void OnStart()
+        {
+            Stop(7);
+        }
     }
 
-    // A one-thread SynchronizationContext, as the main thread of Unity.
-    sealed class SingleThread : SynchronizationContext {
-        readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback, object?)> queue = [];
+    private sealed class SingleThread: SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback, object?)> queue = [];
 
-        public SingleThread() {
-            var thread = new Thread(() => {
+        public SingleThread()
+        {
+            Thread thread = new Thread(() =>
+            {
                 SetSynchronizationContext(this);
-                foreach (var (callback, state) in queue.GetConsumingEnumerable()) {
+                foreach((SendOrPostCallback? callback, object? state) in queue.GetConsumingEnumerable())
+                {
                     Ran++;
                     callback(state);
                 }
-            }) { IsBackground = true };
+            })
+            { IsBackground = true };
             thread.Start();
         }
 
         public int Ran { get; private set; }
 
-        public override void Post(SendOrPostCallback d, object? state) => queue.Add((d, state));
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            queue.Add((d, state));
+        }
 
-        public Task<T> Run<T>(Func<T> work) {
-            var done = new TaskCompletionSource<T>();
+        public Task<T> Run<T>(Func<T> work)
+        {
+            TaskCompletionSource<T> done = new TaskCompletionSource<T>();
             Post(_ => done.SetResult(work()), null);
             return done.Task;
         }

@@ -1,0 +1,7 @@
+# Each sample shows an app with its own namespace, so the namespace does not follow the folder.
+[*.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+# The service container makes this type.
+[Cases/CodeWithHosts/Program.cs]
+dotnet_diagnostic.CA1812.severity = none

@@ -1,0 +1,7 @@
+# The public namespace of the packages is ABox.AppHost for all folders of src/. A change breaks each consumer.
+[*.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+# The service container makes these types, or they are only a mark in it.
+[{AppComposition,OperationCallHandler,OperationCatalog,WebParts}.cs]
+dotnet_diagnostic.CA1812.severity = none

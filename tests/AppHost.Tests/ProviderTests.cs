@@ -1,38 +1,44 @@
 namespace ABox.AppHost.Tests;
 
-// The providers of an app: named methods, the provider method of a library, and the rule for names.
-public class ProviderTests {
+public class ProviderTests
+{
     [Test]
-    public void Two_operations_with_one_name_stop_the_start() {
-        var error = Assert.Throws<InvalidOperationException>(() => App()
+    public void Two_operations_with_one_name_stop_the_start()
+    {
+        InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() => App()
             .AddOperation("ping", () => 1).AddOperation("Ping", () => 2).Run());
 
         Assert.That(error!.Message, Does.Contain("Two operations have the name 'Ping'"));
     }
 
     [Test]
-    public async Task Named_methods_are_the_only_operations_of_a_type() {
-        await using var app = App().Expose<Tools>("tools", nameof(Tools.One)).Run();
+    public async Task Named_methods_are_the_only_operations_of_a_type()
+    {
+        await using DefaultApp app = App().Expose<Tools>("tools", nameof(Tools.One)).Run();
 
         Assert.That((await app.SendAsync(Operation.Of("tools/one"))).Value, Is.EqualTo(1));
         Assert.That((await app.SendAsync(Operation.Of("tools/two"))).Error?.Code, Is.EqualTo(Errors.NotFound));
     }
 
     [Test]
-    public async Task An_exposed_type_with_no_group_gives_names_with_no_group() {
-        await using var app = App().Expose<Tools>().WithStep(app => app.WithoutMessageIntegration()).Run();
+    public async Task An_exposed_type_with_no_group_gives_names_with_no_group()
+    {
+        await using DefaultApp app = App().Expose<Tools>().WithStep(app => app.WithoutMessageIntegration()).Run();
 
         Assert.That((await app.SendAsync(Operation.Of("nope"))).Error?.Message, Does.Contain("The operations are: one, two."));
     }
 
     [TestCase("Missing")]
     [TestCase("Twice")]
-    public void A_method_that_is_not_one_method_stops_the_start(string method) =>
+    public void A_method_that_is_not_one_method_stops_the_start(string method)
+    {
         Assert.Throws<InvalidOperationException>(() => App().Expose<Overloads>("tools", method).Run());
+    }
 
     [Test]
-    public async Task A_provider_method_uses_only_NET_types() {
-        await using var app = App()
+    public async Task A_provider_method_uses_only_NET_types()
+    {
+        await using DefaultApp app = App()
             .WithStep(app => app.AddProvider(() => new Dictionary<string, Delegate> { ["own/say"] = (string text) => "said " + text }))
             .Run();
 
@@ -40,17 +46,34 @@ public class ProviderTests {
         Assert.That((await app.SendAsync(Operation.Of("own/say"))).Error?.Code, Is.EqualTo(Errors.NotValid));
     }
 
-    static AppBuilder<DefaultApp> App() => AppBuilder<DefaultApp>.WithHost(new LocalHost());
-
-    public sealed class Tools {
-        public int One() => 1;
-
-        public int Two() => 2;
+    private static AppBuilder<DefaultApp> App()
+    {
+        return AppBuilder<DefaultApp>.WithHost(new LocalHost());
     }
 
-    public sealed class Overloads {
-        public int Twice() => 3;
+    public sealed class Tools
+    {
+        public int One()
+        {
+            return 1;
+        }
 
-        public int Twice(int count) => count;
+        public int Two()
+        {
+            return 2;
+        }
+    }
+
+    public sealed class Overloads
+    {
+        public int Twice()
+        {
+            return 3;
+        }
+
+        public int Twice(int count)
+        {
+            return count;
+        }
     }
 }

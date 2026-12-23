@@ -1,0 +1,3 @@
+# The app builder makes this type by its type argument.
+[LifecycleTests.cs]
+dotnet_diagnostic.CA1812.severity = none
