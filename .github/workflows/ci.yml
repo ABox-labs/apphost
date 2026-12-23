@@ -1,8 +1,10 @@
-# The tests and the package check, for each pull request. Publish runs the same steps on main if a package can change.
+# The tests and the package check, for each pull request and each merge to main. It publishes nothing.
 name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

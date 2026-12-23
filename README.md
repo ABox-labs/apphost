@@ -124,7 +124,14 @@ To put only one host in an artifact, override the list: `dotnet publish -p:AppHo
 | `ABox.AppHost.Web` | One HTTP endpoint for each operation |
 | `ABox.AppHost.Mcp` | One MCP tool for each operation |
 
-An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`. A merge to `main` that can change a package publishes a preview to [nuget.org](https://www.nuget.org/packages/ABox.AppHost).
+An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`.
+
+## Publish
+
+A merge to `main` publishes nothing. The packages go to [nuget.org](https://www.nuget.org/packages/ABox.AppHost) only on purpose:
+
+- For the next preview, run the `Publish` workflow by hand on `main`.
+- For a specific version, push the tag `v<version>`.
 
 ## Build and test
 
