@@ -1,4 +1,4 @@
-# The tests and the package check, for each pull request. Publish runs the same steps on main.
+# The tests and the package check, for each pull request. Publish runs the same steps on main if a package can change.
 name: CI
 
 on:

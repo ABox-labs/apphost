@@ -7,11 +7,11 @@ A host-agnostic entry point for .NET apps and libraries. Select a host (console,
 
 ## Use
 
-An app is one project: a project file, a manifest and one line of code. The SDK adds the packages of the hosts in the manifest.
+An app is one project: a project file, a manifest and one line of code. The SDK adds the packages of the hosts in the manifest. Replace `<version>` with the latest version on [nuget.org](https://www.nuget.org/packages/ABox.AppHost.Sdk).
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="ABox.AppHost.Sdk" Version="0.1.0-preview.6" />
+  <Sdk Name="ABox.AppHost.Sdk" Version="<version>" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
@@ -52,7 +52,7 @@ A library can stay free of AppHost. Add the SDK `ABox.AppHost.Wrapper` and an `a
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="ABox.AppHost.Wrapper" Version="0.1.0-preview.6" />
+  <Sdk Name="ABox.AppHost.Wrapper" Version="<version>" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
@@ -124,7 +124,7 @@ To put only one host in an artifact, override the list: `dotnet publish -p:AppHo
 | `ABox.AppHost.Web` | One HTTP endpoint for each operation |
 | `ABox.AppHost.Mcp` | One MCP tool for each operation |
 
-An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`. Each merge to `main` publishes a preview to [nuget.org](https://www.nuget.org/packages/ABox.AppHost).
+An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`. A merge to `main` that can change a package publishes a preview to [nuget.org](https://www.nuget.org/packages/ABox.AppHost).
 
 ## Build and test
 
