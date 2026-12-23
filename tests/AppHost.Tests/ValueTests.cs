@@ -1,6 +1,7 @@
 namespace ABox.AppHost.Tests;
 
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text.Json;
 using ABox.AppHost.Hosts;
 
@@ -63,6 +64,29 @@ public class ValueTests {
         await Echo(new PipeHost(new StringReader(line), output)).Run().Completion.WaitAsync(Wait);
 
         Assert.That(JsonDocument.Parse(output.ToString()).RootElement.GetProperty("value").GetString(), Is.EqualTo("b"));
+    }
+
+    // HttpClient adds "Content-Length: 0" to a POST with no body, so the test writes the request itself.
+    [TestCase("", "", "200", "\"none\"", TestName = "Web_body_none_without_a_length")]
+    [TestCase("Content-Length: 0\r\n", "", "200", "\"none\"", TestName = "Web_body_none_with_a_length")]
+    [TestCase("Transfer-Encoding: chunked\r\n", "0\r\n\r\n", "200", "\"none\"", TestName = "Web_body_chunked_and_empty")]
+    [TestCase("Transfer-Encoding: chunked\r\n", "8\r\n{\"text\":\r\n5\r\n\"hi\"}\r\n0\r\n\r\n", "200", "\"hi\"", TestName = "Web_body_chunked_JSON")]
+    [TestCase("Transfer-Encoding: chunked\r\n", "8\r\nnot json\r\n0\r\n\r\n", "400", Errors.NotValid, TestName = "Web_body_chunked_not_JSON")]
+    [TestCase("Content-Length: 8\r\n", "not json", "400", Errors.NotValid, TestName = "Web_body_not_JSON")]
+    [TestCase("Content-Length: 1\r\n", " ", "400", Errors.NotValid, TestName = "Web_body_only_a_space")]
+    public async Task The_web_host_reads_a_body_only_if_it_is_not_empty(string header, string body, string status, string text) {
+        var host = new WebHost();
+        await using var app = AppBuilder<DefaultApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"])
+            .AddOperation("x/default", (string text = "none") => text).Run();
+        using var client = new TcpClient();
+        await client.ConnectAsync("127.0.0.1", new Uri(host.Urls[0]).Port);
+        var request = $"POST /api/x/default HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{header}\r\n{body}";
+        await client.GetStream().WriteAsync(System.Text.Encoding.ASCII.GetBytes(request));
+
+        var response = await new StreamReader(client.GetStream()).ReadToEndAsync().WaitAsync(Wait);
+
+        Assert.That(response, Does.StartWith($"HTTP/1.1 {status} "));
+        Assert.That(response, Does.Contain(text));
     }
 
     static AppBuilder<DefaultApp> Echo(AppHost host, params string[] args) => AppBuilder<DefaultApp>.WithHost(host, args)
