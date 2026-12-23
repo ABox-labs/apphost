@@ -11,7 +11,7 @@ An app is one project: a project file, a manifest and one line of code. The SDK 
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="ABox.AppHost.Sdk" Version="0.1.0-preview.2" />
+  <Sdk Name="ABox.AppHost.Sdk" Version="0.1.0-preview.5" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
@@ -52,7 +52,7 @@ A library can stay free of AppHost. Add the SDK `ABox.AppHost.Wrapper` and an `a
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="ABox.AppHost.Wrapper" Version="0.1.0-preview.4" />
+  <Sdk Name="ABox.AppHost.Wrapper" Version="0.1.0-preview.5" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
@@ -124,11 +124,10 @@ To put only one host in an artifact, override the list: `dotnet publish -p:AppHo
 | `ABox.AppHost.Web` | One HTTP endpoint for each operation |
 | `ABox.AppHost.Mcp` | One MCP tool for each operation |
 
-An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`. Each merge to `main` publishes a preview to GitHub Packages: `https://nuget.pkg.github.com/abox-labs/index.json`.
+An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`. Each merge to `main` publishes a preview to [nuget.org](https://www.nuget.org/packages/ABox.AppHost).
 
 ## Build and test
 
 1. Install the .NET 10 SDK.
-2. Put a GitHub token with the `read:packages` scope in `GITHUB_TOKEN`. The core libraries come from GitHub Packages.
-3. Run the tests: `dotnet test --solution ABox.AppHost.slnx`.
-4. Pack AppHost and run an app that uses only the packages: `tests/Packages/check.sh`.
+2. Run the tests: `dotnet test --solution ABox.AppHost.slnx`.
+3. Pack AppHost and run an app that uses only the packages: `tests/Packages/check.sh`.
