@@ -40,14 +40,22 @@ static class OperationEndpoints {
         return result.Error is { } error ? Problem(error) : Results.Json(OperationJson.Value(result.Value), OperationJson.Options);
     }
 
-    // The query gives text values. A value of the body wins over the query.
+    // The query gives text values. A value of the body wins over the query. An empty body gives no values.
     static async Task<JsonObject> ValuesAsync(HttpRequest request, OperationInfo operation, CancellationToken ct) {
         var values = OperationText.Values(operation, request.Query.Select(q => KeyValuePair.Create(q.Key, (string?)q.Value.ToString())));
-        if (HttpMethods.IsPost(request.Method) && request.ContentLength != 0) {
-            using var body = await JsonDocument.ParseAsync(request.Body, cancellationToken: ct);
-            foreach (var (key, value) in OperationJson.Values(body.RootElement)) {
-                values[key] = value?.DeepClone();
-            }
+        if (!HttpMethods.IsPost(request.Method)) {
+            return values;
+        }
+        // The headers do not always tell if the body is empty: a chunked body has no Content-Length.
+        using var content = new MemoryStream();
+        await request.Body.CopyToAsync(content, ct);
+        if (content.Length == 0) {
+            return values;
+        }
+        content.Position = 0;
+        using var body = JsonDocument.Parse(content);
+        foreach (var (key, value) in OperationJson.Values(body.RootElement)) {
+            values[key] = value?.DeepClone();
         }
         return values;
     }

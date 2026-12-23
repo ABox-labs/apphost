@@ -103,7 +103,7 @@ The values of an `Operation` are JSON from the transport to the binder. The pipe
 | `int[]` | `[1]` | `[1]` |
 | `int` | `2` | `"2"`; the binder reads the number |
 
-The names of values are not case-sensitive, and the last value of a name wins. On the web host, a value of the body wins over the query.
+The names of values are not case-sensitive, and the last value of a name wins. On the web host, a value of the body wins over the query. An empty body gives no values. A body that is not valid JSON gives 400.
 
 ## Key and effect on each host
 
