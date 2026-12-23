@@ -42,7 +42,7 @@ APPHOST_HOST=web dotnet Calculator.dll --urls http://localhost:5080 # POST /api/
 |---|---|---|
 | Default | The manifest and one line | `samples/Calculator/Default` |
 | Minimal | The same, plus one change to the builder | `samples/Calculator/Minimal` |
-| Full | Your `App` class, a provider and stages | `samples/Calculator/Full` |
+| Full | Your `App` class, a provider and a log of each call | `samples/Calculator/Full` |
 
 `samples/Cases` has one small sample for each discovery. [Operations](docs/operations.md) shows which one to use.
 
