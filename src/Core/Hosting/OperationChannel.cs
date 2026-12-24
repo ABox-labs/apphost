@@ -42,22 +42,22 @@ internal sealed class OperationChannel(
         pending.Wait();
     }
 
-    public async Task<IMessageResult> SendAsync(object message, CancellationToken ct = default, IServiceProvider? scope = null)
+    public Task<IMessageResult> SendAsync(object message, CancellationToken ct = default, IServiceProvider? scope = null)
     {
         ArgumentNullException.ThrowIfNull(message);
         if(Volatile.Read(ref closed) || !pending.TryAddCount())
         {
-            return (Result<Unit>)Errors.Of(Errors.NotRunning, "The app does not run.");
+            return Task.FromResult<IMessageResult>((Result<Unit>)Errors.Of(Errors.NotRunning, "The app does not run."));
         }
-        try
-        {
-            insideSend.Value = true;
-            return await RouteAsync(message, scope, ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            pending.Signal();
-        }
+        Task<IMessageResult> send = RunAsync(message, scope, ct);
+        _ = send.ContinueWith(_ => pending.Signal(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return send;
+    }
+
+    private async Task<IMessageResult> RunAsync(object message, IServiceProvider? scope, CancellationToken ct)
+    {
+        insideSend.Value = true;
+        return await RouteAsync(message, scope, ct).ConfigureAwait(false);
     }
 
     private async Task<IMessageResult> RouteAsync(object message, IServiceProvider? scope, CancellationToken ct)
