@@ -105,5 +105,5 @@ public class LocalTests
         Assert.That(result.Error?.Code, Is.EqualTo(Errors.NotRunning));
     }
 
-    private sealed record Unknown: IMessage<Unit>;
+    private sealed record Unknown: Message<Unit>;
 }

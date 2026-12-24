@@ -27,7 +27,7 @@ public class MessageTests
     public async Task The_group_is_the_first_part_below_the_group_root(string? root, string key)
     {
         AppBuilder<ProbeApp> builder = ProbeApp.On(new LocalHost());
-        await using ProbeApp app = (root is null ? builder : builder.UseGroupRoot(root)).Run();
+        await using ProbeApp app = (root is null ? builder : builder.Configure(context => context.UseGroupRoot(root))).Run();
 
         IMessageResult result = await app.SendAsync(Operation.Of(key, ("name", "bo")));
 

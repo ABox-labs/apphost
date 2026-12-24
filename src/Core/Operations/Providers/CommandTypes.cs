@@ -1,26 +1,20 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using ABox.Messages.Catalog;
 using ABox.Serialization;
 
 namespace ABox.AppHost;
 
 internal static class CommandTypes
 {
-    private const BindingFlags Statics = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
-
     private static readonly MethodInfo readMethod = typeof(CommandTypes).GetMethod(nameof(Read), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    public static string NameOf(Type type, GroupRoot? root)
-    {
-        return OperationNames.Of(Static(type, "Group") as string ?? root?.GroupOf(type), TypeKeys.NameOf(type, typeof(ICommand)));
-    }
-
-    public static OperationInfo InfoOf(string name, Type type)
+    public static OperationInfo InfoOf(MessageEntry command, GroupRoot? root)
     {
         return new(
-            name, type.GetCustomAttribute<DescriptionAttribute>()?.Description, ParametersOf(type), ResultOf(type),
-            Static(type, "Effect") is Effect effect ? effect : Effect.Write);
+            NameOf(command, root), command.Message.GetCustomAttribute<DescriptionAttribute>()?.Description, ParametersOf(command.Message),
+            command.Response ?? typeof(Unit), command.Effect);
     }
 
     public static Func<JsonObject, Result<object>> ReaderOf(Type type, ISerializer serializer)
@@ -53,15 +47,10 @@ internal static class CommandTypes
             ?.GetCustomAttribute<DescriptionAttribute>()?.Description;
     }
 
-    private static object? Static(Type type, string name)
+    private static string NameOf(MessageEntry command, GroupRoot? root)
     {
-        return type.GetProperty(name, Statics)?.GetValue(null);
-    }
-
-    private static Type ResultOf(Type type)
-    {
-        return type.GetInterfaces()
-            .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IMessage<>))
-            ?.GetGenericArguments()[0] ?? typeof(Unit);
+        return command.Key == MessageKeys.Of(command.Message)
+            ? OperationNames.Of(root?.GroupOf(command.Message), MessageKeys.NameOf(command.Key))
+            : command.Key;
     }
 }

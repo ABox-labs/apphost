@@ -1,5 +1,4 @@
 {
   "hosts": ["Console", "Pipe", "Web", "Mcp"],
-  "setup": "Setup.AddApp",
   "discovery": { "methods": { "greet": "Greeter" } }
 }

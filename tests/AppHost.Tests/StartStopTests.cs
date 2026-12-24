@@ -21,7 +21,7 @@ public class StartStopTests
     public async Task OnStart_can_send()
     {
         StepApp made = new StepApp([]) { Sends = Operation.Of("app/ping") };
-        await using StepApp app = Builder(new LocalHost()).WithApp(() => made).AddOperation("app/ping", () => "pong").Run();
+        await using StepApp app = Builder(new LocalHost()).WithApp(() => made).Configure(context => context.AddOperation("app/ping", () => "pong")).Run();
 
         Assert.That((await app.Sent!).Value, Is.EqualTo("pong"));
     }
@@ -50,13 +50,13 @@ public class StartStopTests
         TaskCompletionSource started = new TaskCompletionSource();
         StepApp app = AppBuilder<StepApp>.WithHost(new WebHost(), ["--urls", "http://127.0.0.1:0"])
             .WithApp(() => new StepApp(steps))
-            .WithServices(services => services.AddSingleton(_ => new Ending(steps)))
-            .AddOperation("app/slow", async (Ending ending) =>
+            .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)))
+            .Configure(context => context.AddOperation("app/slow", async (Ending ending) =>
             {
                 started.SetResult();
                 await Task.Delay(300);
                 return ending.Ended;
-            })
+            }))
             .Run();
 
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/slow"));
@@ -122,7 +122,7 @@ public class StartStopTests
     {
         return AppBuilder<StepApp>.WithHost(host)
             .WithApp(() => new StepApp(steps))
-            .WithServices(services => services.AddSingleton(_ => new Ending(steps)));
+            .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)));
     }
 
     private sealed class StepApp(List<string> steps): App

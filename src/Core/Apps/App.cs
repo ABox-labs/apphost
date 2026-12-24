@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using ABox.Composition.Installers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
@@ -61,7 +62,7 @@ public abstract class App: IApp, IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 
-    protected internal virtual void Compose(AppComposition app)
+    protected internal virtual void Compose(InstallContext context)
     {
     }
 

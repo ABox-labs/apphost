@@ -6,6 +6,8 @@ This document says how the projects reference each other, where code goes, and w
 
 - AppHost is generic. It knows no architecture: no kernel, no modules, nothing of VSA.
 - AppHost uses the packages of `ABox-labs/core`. Change a shared library there.
+- `ABox.Composition` composes the app. Do not write composition logic in AppHost.
+- The references to `ABox.Composition.Microsoft` and `ABox.Messages`, and from a host to the core, have `PrivateAssets="none"`. If not, an app does not get the generators.
 - A library needs no reference to AppHost. Put the communication code in AppHost.
 - A host references only `src/Core/`. The build files, the core and the generator never name a host.
 - `src/Generators/` has the target `netstandard2.0`, because the compiler loads it. It has no JSON library, so `Manifest` has its own reader.
@@ -30,7 +32,8 @@ This document says how the projects reference each other, where code goes, and w
 
 - The API is `AppBuilder`, `App` and `AppHost`. Do not add an entry type, and do not subclass the builder.
 - Put each function that controls the app on `IApp`, not on the host.
-- Each default is a choice. Register it with `TryAdd` after the steps of the app.
+- Each default is a choice. Register it in `AppHostInstaller`, which installs before the app, so the app can replace it. A default that depends on the choices of the app goes in `AppBuilder.AddDefaults`.
+- A function that adds operations is an extension of `InstallContext`, so it is the same in an installer, `App.Compose` and `Configure`.
 - Do not infer the host from the input.
 
 ## Hosts
@@ -51,7 +54,7 @@ This document says how the projects reference each other, where code goes, and w
 
 ## Start and stop
 
-- The start order: compose, build the container, check the bus, `OnStart`, `Start` of the host. The stop order: `OnStop`, close the channel, `Stop` of the host, wait for the sends, dispose the container. `App` has both orders.
+- The start order: install, build the container, check the bus, `OnStart`, `Start` of the host. The stop order: `OnStop`, close the channel, `Stop` of the host, wait for the sends, dispose the container. `App` has both orders.
 - `App` only orchestrates. Each behavior has its own internal class: `AppLifecycle` has the phase of the app and each permitted move, `AppThread` runs the stop on the thread of the app, and `OperationChannel` routes and counts the sends.
 - Do not add a flag to `App`. Add a phase to `AppPhase`, and make the move in `AppLifecycle`.
 - `AppLifecycle` never runs code of the app or of the host inside its lock.

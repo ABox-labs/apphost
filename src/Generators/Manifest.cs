@@ -27,10 +27,9 @@ internal abstract class Discovery
 internal sealed class Manifest
 {
     private static readonly string[] discoveryKeys = ["groupRoot", "methods", "provider"];
-    private static readonly string[] keys = ["hostedApp", "hosts", "setup", "discovery"];
+    private static readonly string[] keys = ["hostedApp", "hosts", "discovery"];
 
     public IReadOnlyList<string>? Hosts { get; private set; }
-    public string? Setup { get; private set; }
     public string? HostedApp { get; private set; }
     public Discovery Discovery { get; private set; } = new Discovery.Messages(null);
 
@@ -47,7 +46,6 @@ internal sealed class Manifest
         return new Manifest
         {
             Hosts = root.TryGetValue("hosts", out object? hosts) ? Strings(hosts, "hosts") : null,
-            Setup = Text(root, "setup"),
             HostedApp = Text(root, "hostedApp"),
             Discovery = root.TryGetValue("discovery", out object? discovery) ? DiscoveryOf(discovery) : new Discovery.Messages(null),
         };

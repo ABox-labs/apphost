@@ -1,9 +1,10 @@
+using ABox.Messages.Bus.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
 
 internal sealed class OperationChannel(
-    OperationCatalog catalog, IServiceScopeFactory scopes, Pipelines pipelines, IEnumerable<Gateway> gateways): IOperationChannel
+    OperationCatalog catalog, IServiceScopeFactory scopes, SetupDiagnostics diagnostics, IEnumerable<Gateway> gateways): IOperationChannel
 {
     private readonly AsyncLocal<bool> insideSend = new();
     private readonly CountdownEvent pending = new(1);
@@ -21,7 +22,7 @@ internal sealed class OperationChannel(
 
     public void CheckStart()
     {
-        pipelines.CheckStart();
+        diagnostics.Check();
         foreach(Gateway gateway in gateways)
         {
             gateway.CheckStart();

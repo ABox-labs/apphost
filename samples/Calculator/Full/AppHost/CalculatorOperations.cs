@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using ABox.AppHost;
-using ABox.Messages.Contracts;
+using ABox.Messages.Messages;
 
 namespace Calculator.Full;
 

@@ -1,15 +1,15 @@
+using ABox.Messages.Catalog;
 using ABox.Serialization;
-using ABox.TypeScan;
 
 namespace ABox.AppHost;
 
-internal sealed class MessageProvider(ISerializer serializer, TypesOf types, Pipelines pipelines, GroupRoot? root = null, Gateway? gateway = null): IOperationProvider
+internal sealed class MessageProvider(ISerializer serializer, MessageCatalog messages, GroupRoot? root = null, Gateway? gateway = null): IOperationProvider
 {
     public void Describe(OperationSet set)
     {
-        foreach(Type? type in types.Declared.Where(type => typeof(ICommand).IsAssignableFrom(type) && pipelines.Handles(type) && !set.Has(type)))
+        foreach(MessageEntry command in messages.Of<ICommand>().Where(command => command.HasHandler && !set.Has(command.Message)))
         {
-            set.Add(type, root, serializer, gateway);
+            set.Add(command, root, serializer, gateway);
         }
     }
 }

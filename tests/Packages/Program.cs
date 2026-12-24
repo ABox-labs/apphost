@@ -1,5 +1,5 @@
 using ABox.AppHost;
-using Microsoft.Extensions.DependencyInjection;
+using ABox.Composition.Installers;
 
 return await AppBuilder.Create(args).Run();
 
@@ -9,6 +9,6 @@ public sealed class Greeter(Words words) {
 
 public sealed record Words(string Hello);
 
-static class Setup {
-    public static IServiceCollection AddApp(this IServiceCollection services) => services.AddSingleton(new Words("Hello"));
+public sealed class AppInstaller: Installer {
+    protected override void Install(InstallContext context) => context.Single(new Words("Hello"));
 }

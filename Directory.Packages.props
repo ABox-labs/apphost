@@ -4,9 +4,10 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The core libraries have one version (ABox-labs/core). -->
-    <PackageVersion Include="ABox.Messages" Version="0.1.0-preview.2" />
-    <PackageVersion Include="ABox.Serialization" Version="0.1.0-preview.2" />
-    <PackageVersion Include="ABox.TypeScan" Version="0.1.0-preview.2" />
+    <PackageVersion Include="ABox.Composition.Autofac" Version="0.1.0-preview.7" />
+    <PackageVersion Include="ABox.Composition.Microsoft" Version="0.1.0-preview.7" />
+    <PackageVersion Include="ABox.Messages" Version="0.1.0-preview.7" />
+    <PackageVersion Include="ABox.Serialization" Version="0.1.0-preview.7" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
@@ -15,7 +16,6 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
     <!-- Tests -->
-    <PackageVersion Include="Autofac.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageVersion Include="NUnit" Version="4.6.1" />
     <PackageVersion Include="NUnit.Analyzers" Version="4.15.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />

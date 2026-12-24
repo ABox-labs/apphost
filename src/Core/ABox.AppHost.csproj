@@ -3,15 +3,16 @@
     <Description>A host-agnostic entry point for .NET apps and libraries: app builder, app lifecycle, operations and routing.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="ABox.Messages" />
+    <!-- With "none", an app that references only AppHost also gets the generator that lists the installers. -->
+    <PackageReference Include="ABox.Composition.Microsoft" PrivateAssets="none" />
+    <PackageReference Include="ABox.Messages" PrivateAssets="none" />
     <PackageReference Include="ABox.Serialization" />
-    <PackageReference Include="ABox.TypeScan" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
   <ItemGroup>
-    <Using Include="ABox.Messages.Contracts" />
-    <Using Include="ABox.Messages.Handlers" />
+    <Using Include="ABox.Messages.Envelopes.Results" />
+    <Using Include="ABox.Messages.Messages" />
   </ItemGroup>
   <!-- The package brings the source generator and the build file that gives it the manifest. -->
   <ItemGroup>

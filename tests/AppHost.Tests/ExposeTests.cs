@@ -10,8 +10,12 @@ public class ExposeTests
     public void Start()
     {
         app = AppBuilder<DefaultApp>.WithHost(new LocalHost())
-        .WithStep(composition => composition.Expose<Calculator.Core.Calculator>("calc").Expose<NoteBook>("notes"))
-        .Run();
+            .Configure(context =>
+            {
+                context.Expose<Calculator.Core.Calculator>("calc");
+                context.Expose<NoteBook>("notes");
+            })
+            .Run();
     }
 
     [TearDown]
@@ -50,7 +54,7 @@ public class ExposeTests
     public async Task With_marked_methods_only_those_are_operations_with_the_attribute_values()
     {
         ListHost host = new ListHost();
-        await using DefaultApp marked = AppBuilder<DefaultApp>.WithHost(host).Expose<Marked>().WithStep(app => app.WithoutMessageIntegration()).Run();
+        await using DefaultApp marked = AppBuilder<DefaultApp>.WithHost(host).Configure(context => context.Expose<Marked>()).Configure(context => context.WithoutMessageIntegration()).Run();
         List<OperationInfo> operations = host.Operations.ToList();
 
         Assert.That(operations.Select(o => o.Name), Is.EqualTo(new[] { "marks/read-it" }));
@@ -62,7 +66,7 @@ public class ExposeTests
     public async Task Values_bind_with_the_serializer_rules()
     {
         await using DefaultApp bound = AppBuilder<DefaultApp>.WithHost(new LocalHost())
-            .AddOperation("x/day", (DayOfWeek day, bool flag) => $"{day} {flag}")
+            .Configure(context => context.AddOperation("x/day", (DayOfWeek day, bool flag) => $"{day} {flag}"))
             .Run();
 
         IMessageResult named = await bound.SendAsync(Operation.Of("x/day", ("day", "Monday"), ("flag", "true")));

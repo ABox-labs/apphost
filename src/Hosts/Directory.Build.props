@@ -5,7 +5,9 @@
     <RootNamespace>ABox.AppHost.Hosts</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../Core/ABox.AppHost.csproj" />
-    <Using Include="ABox.Messages.Contracts" />
+    <!-- With "none", an app that references only the package of a host also gets the generators. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Core/ABox.AppHost.csproj" PrivateAssets="none" />
+    <Using Include="ABox.Messages.Envelopes.Results" />
+    <Using Include="ABox.Messages.Messages" />
   </ItemGroup>
 </Project>

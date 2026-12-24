@@ -1,5 +1,6 @@
+using ABox.Messages.Bus.Diagnostics;
+using ABox.Messages.Catalog;
 using ABox.Serialization;
-using ABox.TypeScan;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
@@ -7,16 +8,14 @@ namespace ABox.AppHost;
 internal sealed class Gateway: IOperationProvider
 {
     private readonly IServiceProvider app;
-    private readonly Pipelines pipelines;
+    private readonly SetupDiagnostics diagnostics;
     private readonly MessageProvider commands;
 
     public Gateway(IServiceProvider app)
     {
         this.app = app ?? throw new ArgumentNullException(nameof(app));
-        ISerializer serializer = Need<ISerializer>(app);
-        TypesOf types = Need<TypesOf>(app);
-        pipelines = Need<Pipelines>(app);
-        commands = new MessageProvider(serializer, types, pipelines, gateway: this);
+        commands = new MessageProvider(Need<ISerializer>(app), Need<MessageCatalog>(app), gateway: this);
+        diagnostics = Need<SetupDiagnostics>(app);
     }
 
     public void Describe(OperationSet set)
@@ -26,7 +25,7 @@ internal sealed class Gateway: IOperationProvider
 
     public void CheckStart()
     {
-        pipelines.CheckStart();
+        diagnostics.Check();
     }
 
     public async Task<IMessageResult> SendAsync(object message, CancellationToken ct)

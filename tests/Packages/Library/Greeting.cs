@@ -1,5 +1,8 @@
-using ABox.Messages.Contracts;
-using Microsoft.Extensions.DependencyInjection;
+using ABox.Composition.Installers;
+using ABox.Messages.Envelopes;
+using ABox.Messages.Envelopes.Results;
+using ABox.Messages.Handlers;
+using ABox.Messages.Messages;
 
 namespace Lib;
 
@@ -7,16 +10,12 @@ public sealed class Greeter(Words words) {
     public string Hello(string name) => $"{words.Hello} {name}";
 }
 
-public sealed record Welcome(string Name) : ICommand<Welcomed>;
+public sealed record Welcome(string Name): Command<Welcomed>;
 
-public sealed record Welcomed(string Text) : IResponse;
+public sealed record Welcomed(string Text);
 
-public sealed class WelcomeHandler(Words words) : IHandler<Welcome, Welcomed> {
-    public TriggerScope? Scope => null;
-
-    public int Priority => 0;
-
-    public Task<Result<Welcomed>> HandleAsync(IEnvelope<Welcome> envelope) =>
+public sealed class WelcomeHandler(Words words): Handler<Welcome, Welcomed> {
+    public override Task<Result<Welcomed>> HandleAsync(IEnvelope<Welcome> envelope) =>
         Task.FromResult<Result<Welcomed>>(new Welcomed($"{words.Hello} {envelope.Message.Name}"));
 }
 
@@ -28,6 +27,6 @@ public static class Operations {
     };
 }
 
-public static class Setup {
-    public static IServiceCollection AddLib(this IServiceCollection services) => services.AddSingleton(new Words("Hello"));
+public sealed class LibInstaller: Installer {
+    protected override void Install(InstallContext context) => context.Single(new Words("Hello"));
 }
