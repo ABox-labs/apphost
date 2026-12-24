@@ -9,7 +9,7 @@ public static class OperationNames
         return string.IsNullOrEmpty(group) ? Kebab(name) : $"{Kebab(group)}/{Kebab(name)}";
     }
 
-    public static string Kebab(string name)
+    internal static string Kebab(string name)
     {
         return JsonNamingPolicy.KebabCaseLower.ConvertName(name);
     }
@@ -24,7 +24,7 @@ public static class OperationNames
         return name.Replace('/', '_');
     }
 
-    public static Result<string> Find(IReadOnlyCollection<string> names, string query)
+    internal static Result<string> Find(IReadOnlyCollection<string> names, string query)
     {
         if(names.FirstOrDefault(n => string.Equals(n, query, StringComparison.OrdinalIgnoreCase)) is { } full)
         {
