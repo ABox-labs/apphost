@@ -104,6 +104,8 @@ PingPong.Features.Rally.Slices.Ping.Ping  ─► rally/ping
 
 Two operations with the same full name stop the start, and the error names both.
 
+A command also has a key in `ABox.Messages`: the last part of its namespace and its name, for example `ping/ping`. `groupRoot` changes only the name of the operation, not this key. Two commands with the same key stop the start, also if their groups differ. Then override `Key` in one of them.
+
 ## Values
 
 The values of an `Operation` are JSON from the transport to the binder. The pipe, MCP and web hosts read JSON. The command line and the URL query have only text, so `OperationText` reads that text by the type of the parameter:
