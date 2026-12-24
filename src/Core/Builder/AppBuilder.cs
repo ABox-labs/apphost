@@ -126,7 +126,7 @@ public sealed class AppBuilder<TApp> where TApp : App
         if(!context.Services.Any(d => d.ServiceType == typeof(NoMessages)))
         {
             context.Single<IOperationProvider>(provider => new MessageProvider(
-                provider.GetRequiredService<ISerializer>(), provider.GetRequiredService<MessageCatalog>(), provider.GetService<GroupRoot>()));
+                provider.GetRequiredService<ISerializer>(), provider.GetRequiredService<MessageCatalog>()));
         }
         if(!context.Services.HasPipeline(typeof(OperationCall)))
         {

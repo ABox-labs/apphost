@@ -1,4 +1,4 @@
 {
   "hosts": ["Console", "Pipe"],
-  "discovery": { "groupRoot": "Lib.Features" }
+  "discovery": {}
 }

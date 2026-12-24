@@ -55,7 +55,7 @@ public class GatewayTests
         IMessageResult result = await app.SendAsync(Operation.Of("nope"));
 
         Assert.That(result.Error?.Code, Is.EqualTo(Errors.NotFound));
-        Assert.That(result.Error?.Message, Does.Contain("The operations are: ping."));
+        Assert.That(result.Error?.Message, Does.Contain("The operations are: tests/ping."));
         Assert.That(result.Error?.Message, Does.Not.Contain("calc/"));
     }
 

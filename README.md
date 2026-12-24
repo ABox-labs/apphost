@@ -90,7 +90,6 @@ The SDK reads the `hosts` list and adds the packages. The source generator reads
 `discovery` has one key at most:
 
 ```json
-{ "discovery": { "groupRoot": "PingPong.Features" } }
 { "discovery": { "methods": { "price": ["Shop.Prices.Total"] } } }
 { "discovery": { "provider": "Shop.Operations.All" } }
 ```

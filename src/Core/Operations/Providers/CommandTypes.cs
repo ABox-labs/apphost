@@ -10,10 +10,10 @@ internal static class CommandTypes
 {
     private static readonly MethodInfo readMethod = typeof(CommandTypes).GetMethod(nameof(Read), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    public static OperationInfo InfoOf(MessageEntry command, GroupRoot? root)
+    public static OperationInfo InfoOf(MessageEntry command)
     {
         return new(
-            NameOf(command, root), command.Message.GetCustomAttribute<DescriptionAttribute>()?.Description, ParametersOf(command.Message),
+            command.Key, command.Message.GetCustomAttribute<DescriptionAttribute>()?.Description, ParametersOf(command.Message),
             command.Response ?? typeof(Unit), command.Effect);
     }
 
@@ -45,12 +45,5 @@ internal static class CommandTypes
     {
         return type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)
             ?.GetCustomAttribute<DescriptionAttribute>()?.Description;
-    }
-
-    private static string NameOf(MessageEntry command, GroupRoot? root)
-    {
-        return command.Key == MessageKeys.Of(command.Message)
-            ? OperationNames.Of(root?.GroupOf(command.Message), MessageKeys.NameOf(command.Key))
-            : command.Key;
     }
 }

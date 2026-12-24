@@ -14,7 +14,7 @@ AppHost sends each operation on the bus of `ABox.Messages`, and a method goes as
 
 | Your library | `discovery` | Sample in `samples/Cases` |
 |---|---|---|
-| Uses `ABox.Messages` | None, or `groupRoot` | `Messages` |
+| Uses `ABox.Messages` | None | `Messages` |
 | Plain classes | `methods` | `MethodList` |
 | Lists its operations in code | `provider` | `Provider` |
 | Uses AppHost, manifest for hosts | None | `CodeWithHosts` |
@@ -89,22 +89,27 @@ public sealed class PingHandler: Handler<Ping, Pong> { ... }
 
 ## Name and group
 
-The name is the method name without `Async`, or the command name without `Command`. An override of `Key` on a command gives the full name, group included.
+The name of a command is its `Key` from `ABox.Messages`. The default key is the last part of the namespace and the name of the type without `Command`. Override it to give the command a fixed name:
+
+```csharp
+public sealed record Buy(int Count): Command<Receipt>;          // Shop.Orders.Buy: orders/buy
+
+public sealed record Ping(string Player): Command<Pong>         // rally/ping
+{
+    public override string Key => "rally/ping";
+}
+```
+
+The name of a method is the method name without `Async`.
 
 | Source | Group, the first match wins |
 |---|---|
+| Command | The part of the `Key` before the `/` |
 | Method | The group in the manifest, `[Operations("group")]`, none |
 | Provider | The name that it gives: `stock/count` |
-| Command | The `Key` that it overrides, the first part below `groupRoot`, none |
 
-```text
-"groupRoot": "PingPong.Features"
-PingPong.Features.Rally.Slices.Ping.Ping  ─► rally/ping
-```
-
-Two operations with the same full name stop the start, and the error names both.
-
-A command also has a key in `ABox.Messages`: the last part of its namespace and its name, for example `ping/ping`. `groupRoot` changes only the name of the operation, not this key. Two commands with the same key stop the start, also if their groups differ. Then override `Key` in one of them.
+- Two operations with the same full name stop the start, and the error names both.
+- If only one operation has a name, a call can leave out the group: `buy` finds `orders/buy`.
 
 ## Values
 

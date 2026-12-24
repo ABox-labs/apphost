@@ -30,7 +30,6 @@ code inside the app ── IApp (send, request a stop)
 | Discovery | How AppHost finds the operations: messages, methods or a provider |
 | Provider | An `IOperationProvider`: lists operations, each a name and a method |
 | Catalog | The operations of all providers |
-| Group root | The namespace above the groups of the commands |
 | Gateway | A provider for an app with its own container |
 
 AppHost sends each operation through the bus of `ABox.Messages`. The [core vocabulary](https://github.com/ABox-labs/core/blob/main/docs/vocabulary.md) defines the message, the handler, the bus, the installer and the bridge.

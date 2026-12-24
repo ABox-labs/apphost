@@ -50,12 +50,6 @@ public static class InstallContextExtensions
         context.Single<IOperationProvider>(gateway);
     }
 
-    public static void UseGroupRoot(this InstallContext context, string root)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(root);
-        context.Single(new GroupRoot(root.Trim()));
-    }
-
     public static void WithoutMessageIntegration(this InstallContext context)
     {
         context.Single(new NoMessages());

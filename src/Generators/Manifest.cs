@@ -8,10 +8,7 @@ namespace ABox.AppHost.Generators;
 
 internal abstract class Discovery
 {
-    public sealed class Messages(string? groupRoot): Discovery
-    {
-        public string? GroupRoot => groupRoot;
-    }
+    public sealed class Messages: Discovery;
 
     public sealed class Methods(IReadOnlyList<MethodEntry> entries): Discovery
     {
@@ -26,12 +23,12 @@ internal abstract class Discovery
 
 internal sealed class Manifest
 {
-    private static readonly string[] discoveryKeys = ["groupRoot", "methods", "provider"];
+    private static readonly string[] discoveryKeys = ["methods", "provider"];
     private static readonly string[] keys = ["hostedApp", "hosts", "discovery"];
 
     public IReadOnlyList<string>? Hosts { get; private set; }
     public string? HostedApp { get; private set; }
-    public Discovery Discovery { get; private set; } = new Discovery.Messages(null);
+    public Discovery Discovery { get; private set; } = new Discovery.Messages();
 
     public static Manifest Read(string text)
     {
@@ -47,7 +44,7 @@ internal sealed class Manifest
         {
             Hosts = root.TryGetValue("hosts", out object? hosts) ? Strings(hosts, "hosts") : null,
             HostedApp = Text(root, "hostedApp"),
-            Discovery = root.TryGetValue("discovery", out object? discovery) ? DiscoveryOf(discovery) : new Discovery.Messages(null),
+            Discovery = root.TryGetValue("discovery", out object? discovery) ? DiscoveryOf(discovery) : new Discovery.Messages(),
         };
     }
 
@@ -78,7 +75,7 @@ internal sealed class Manifest
         }
         return members.TryGetValue("methods", out object? methods) ? new Discovery.Methods(Targets(methods))
             : Text(members, "provider") is { } provider ? new Discovery.Provider(provider)
-            : new Discovery.Messages(Text(members, "groupRoot"));
+            : new Discovery.Messages();
     }
 
     private static List<MethodEntry> Targets(object? value)

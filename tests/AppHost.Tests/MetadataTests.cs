@@ -26,7 +26,7 @@ public class MetadataTests
         await using ProbeApp app = ProbeApp.On(host).Run();
         IReadOnlyList<OperationInfo> operations = host.Operations;
 
-        OperationInfo ping = operations.Single(o => o.Name == "ping");
+        OperationInfo ping = operations.Single(o => o.Name == "tests/ping");
 
         Assert.That(ping.Description, Is.EqualTo("Answers with pong and the name."));
         Assert.That(ping.Parameters.Select(p => (p.Name, p.Required)), Is.EqualTo(new[] { ("Name", true) }));

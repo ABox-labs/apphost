@@ -42,7 +42,6 @@ public class CompositionTests
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .Detect(typeof(PingPong.Features.Rally.Slices.Ping.Ping).Assembly)
-            .Configure(context => context.UseGroupRoot("PingPong.Features"))
             .Run();
 
         IMessageResult library = await app.SendAsync(Operation.Of("rally/ping", ("player", "ann")));

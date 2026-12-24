@@ -78,9 +78,6 @@ public sealed class AppHostGenerator: IIncrementalGenerator
         List<string> compose = new List<string>();
         switch(manifest.Discovery)
         {
-            case Discovery.Messages { GroupRoot: { } root }:
-                compose.Add($"context.UseGroupRoot({Literal(root)});");
-                break;
             case Discovery.Methods methods:
                 compose.Add("context.WithoutMessageIntegration();");
                 foreach(MethodEntry methodEntry in methods.Entries)
