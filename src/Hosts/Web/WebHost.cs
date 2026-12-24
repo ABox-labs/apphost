@@ -29,13 +29,10 @@ public class WebHost: AppHost
         return builder?.Services ?? throw new InvalidOperationException($"{GetType().Name} has no services. Run it with an AppBuilder.");
     }
 
-    protected override IServiceProvider BuildProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container)
+    protected override IServiceProvider BuildProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider> container)
     {
         WebApplicationBuilder built = builder ?? throw new InvalidOperationException($"{GetType().Name} has no services. Run it with an AppBuilder.");
-        if(container is not null)
-        {
-            built.Host.UseServiceProviderFactory(new FunctionFactory(container));
-        }
+        built.Host.UseServiceProviderFactory(new FunctionFactory(container));
         web = built.Build();
         builder = null;
         return web.Services;

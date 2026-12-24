@@ -1,8 +1,15 @@
 using ABox.AppHost;
+using ABox.Composition.Installers;
 
-return await AppBuilder.Create(args)
-    .AddProvider<Greetings>()
-    .Run();
+return await AppBuilder.Create(args).Run();
+
+internal sealed class GreetingsInstaller: Installer
+{
+    protected override void Install(InstallContext context)
+    {
+        context.AddProvider<Greetings>();
+    }
+}
 
 internal sealed class Greetings: IOperationProvider
 {

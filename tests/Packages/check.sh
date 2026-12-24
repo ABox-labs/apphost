@@ -72,14 +72,9 @@ if output=$(dotnet build unknown); then fail "A host that does not exist gave no
 [[ "$output" == *APPHOST002* ]] || fail "$output"
 
 app old-key WithSdk.csproj
-sed -i 's/"hosts"/"services": [], "hosts"/' old-key/apphost.json
+sed -i 's/"hosts"/"setup": "Setup.AddApp", "hosts"/' old-key/apphost.json
 if output=$(dotnet build old-key); then fail "An unknown key gave no error."; fi
-[[ "$output" == *APPHOST001*services* ]] || fail "$output"
-
-app no-setup WithSdk.csproj
-sed -i 's/Setup.AddApp/Setup.AddNothing/' no-setup/apphost.json
-if output=$(dotnet build no-setup); then fail "A setup that does not exist gave no error."; fi
-[[ "$output" == *APPHOST007* ]] || fail "$output"
+[[ "$output" == *APPHOST001*setup* ]] || fail "$output"
 
 app no-operation WithSdk.csproj
 sed -i 's/"Greeter"/"Greeter.Nothing"/' no-operation/apphost.json
@@ -87,7 +82,7 @@ if output=$(dotnet build no-operation); then fail "An operation that does not ex
 [[ "$output" == *APPHOST008* ]] || fail "$output"
 
 app bad-provider WithSdk.csproj
-sed -i 's/"methods".*}/"provider": "Setup.AddApp" }/' bad-provider/apphost.json
+sed -i 's/"methods".*}/"provider": "Greeter.Hello" }/' bad-provider/apphost.json
 if output=$(dotnet build bad-provider); then fail "A provider with a wrong signature gave no error."; fi
 [[ "$output" == *APPHOST009* ]] || fail "$output"
 
@@ -136,7 +131,7 @@ runs "Hello and bye Cy" greet bye --name Cy
 # The same library from the folder of a host project.
 app hosted WithSdk.csproj
 echo 'return await ABox.AppHost.AppBuilder.Create(args).Run();' > hosted/Program.cs
-echo '{ "hostedApp": "../library", "hosts": ["Console"], "setup": "Lib.Setup.AddLib" }' > hosted/apphost.json
+echo '{ "hostedApp": "../library", "hosts": ["Console"] }' > hosted/apphost.json
 dotnet build hosted -o hosted/out
 output=$(dotnet hosted/out/App.dll leave --name Di)
 [[ "$output" == *"Bye Di"* ]] || fail "hosted app: $output"

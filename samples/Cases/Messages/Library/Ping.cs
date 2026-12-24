@@ -1,18 +1,20 @@
-using ABox.Messages.Contracts;
+using ABox.Messages.Envelopes;
+using ABox.Messages.Envelopes.Results;
+using ABox.Messages.Handlers;
+using ABox.Messages.Messages;
 
 namespace PingPong.Features.Rally.Slices.Ping;
 
-public sealed record Ping(string Player): ICommand<Pong>;
-
-public sealed record Pong(string Text): IResponse;
-
-public sealed class PingHandler: IHandler<Ping, Pong>
+public sealed record Ping(string Player): Command<Pong>
 {
-    public TriggerScope? Scope => null;
+    public override string Key => "rally/ping";
+}
 
-    public int Priority => 0;
+public sealed record Pong(string Text);
 
-    public Task<Result<Pong>> HandleAsync(IEnvelope<Ping> envelope)
+public sealed class PingHandler: Handler<Ping, Pong>
+{
+    public override Task<Result<Pong>> HandleAsync(IEnvelope<Ping> envelope)
     {
         return Task.FromResult<Result<Pong>>(new Pong($"pong {envelope.Message.Player}"));
     }

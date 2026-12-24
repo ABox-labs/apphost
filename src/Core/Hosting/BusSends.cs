@@ -1,3 +1,4 @@
+using ABox.Messages.Bus;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -9,7 +10,7 @@ internal static class BusSends
     {
         try
         {
-            return await scope.GetRequiredService<Bus>().PublishObject(message, ct).ConfigureAwait(false);
+            return await scope.GetRequiredService<MessageBus>().SendObject(message, ct).ConfigureAwait(false);
         }
         catch(Exception e) when(e is not OperationCanceledException || !ct.IsCancellationRequested)
         {

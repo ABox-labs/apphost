@@ -1,32 +1,41 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using ABox.Composition;
+using ABox.Composition.Containers;
+using ABox.Composition.Installers;
+using ABox.Composition.Installers.Detection;
+using ABox.Composition.Microsoft;
+using ABox.Messages;
+using ABox.Messages.Catalog;
+using ABox.Messages.Pipelines;
 using ABox.Serialization;
-using ABox.TypeScan;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 
 namespace ABox.AppHost;
 
 public sealed class AppBuilder<TApp> where TApp : App
 {
     private readonly AppHost host;
-    private readonly List<ICompositionStep> steps = [];
-    private Func<IServiceCollection, IServiceProvider>? container;
+    private readonly CompositionRoot root = new();
+    private ContainerBridge bridge = new MicrosoftBridge();
     private Func<TApp> create = Create;
+    private TApp? app;
     private bool ran;
 
-    private AppBuilder(AppHost host)
+    private AppBuilder(AppHost host, IReadOnlyList<Action<CompositionRoot>> compositions)
     {
         this.host = host;
+        foreach(Action<CompositionRoot> compose in compositions)
+        {
+            compose(root);
+        }
+        root.Configure(context => app!.Compose(context));
     }
 
     public static AppBuilder<TApp> WithHost(AppHost host, string[]? args = null)
     {
-        ArgumentNullException.ThrowIfNull(host);
-        host.Claim();
-        host.UseArgs(args ?? []);
-        return new AppBuilder<TApp>(host);
+        return WithHost(host, args, []);
     }
 
     public static AppBuilder<TApp> Create(string[] args)
@@ -38,78 +47,37 @@ public sealed class AppBuilder<TApp> where TApp : App
     {
         ArgumentNullException.ThrowIfNull(args);
         HostOption? selected = HostOption.Select(hosts, hostName, out string? error);
-        AppBuilder<TApp> builder = WithHost(selected is null ? new NoHost(error) : selected.Create(), args);
-        foreach(Action<AppComposition> compose in AppBuilder.Compositions)
-        {
-            builder.WithStep(compose);
-        }
-        return builder;
+        return WithHost(selected is null ? new NoHost(error) : selected.Create(), args, AppBuilder.Compositions);
     }
 
-    public AppBuilder<TApp> WithServices(Action<IServiceCollection> configure)
+    public AppBuilder<TApp> Detect(Assembly assembly)
     {
-        ArgumentNullException.ThrowIfNull(configure);
-        return WithStep(new Step(app => configure(app.Services)));
-    }
-
-    public AppBuilder<TApp> WithStep(ICompositionStep step)
-    {
-        steps.Add(step ?? throw new ArgumentNullException(nameof(step)));
+        root.Detect(assembly);
         return this;
     }
 
-    public AppBuilder<TApp> WithStep(Action<AppComposition> apply)
+    public AppBuilder<TApp> Install<TInstaller>() where TInstaller : Installer, new()
     {
-        ArgumentNullException.ThrowIfNull(apply);
-        return WithStep(new Step(apply));
-    }
-
-    public AppBuilder<TApp> WithContainer(Func<IServiceCollection, IServiceProvider> build)
-    {
-        container = build ?? throw new ArgumentNullException(nameof(build));
+        root.Install<TInstaller>();
         return this;
     }
 
-    public AppBuilder<TApp> WithContainer<TContainer>(
-        IServiceProviderFactory<TContainer> factory, Action<TContainer>? configure = null) where TContainer : notnull
+    public AppBuilder<TApp> Without<TInstaller>() where TInstaller : Installer
     {
-        ArgumentNullException.ThrowIfNull(factory);
-        return WithContainer(services =>
-        {
-            TContainer builder = factory.CreateBuilder(services);
-            configure?.Invoke(builder);
-            return factory.CreateServiceProvider(builder);
-        });
+        root.Without<TInstaller>();
+        return this;
     }
 
-    public AppBuilder<TApp> Expose<TTarget>(string? group = null, params string[] methods) where TTarget : class
+    public AppBuilder<TApp> Configure(Action<InstallContext> configure)
     {
-        return WithStep(new Step(app => app.Expose<TTarget>(group, methods)));
+        root.Configure(configure);
+        return this;
     }
 
-    public AppBuilder<TApp> AddProvider<TProvider>() where TProvider : class, IOperationProvider
+    public AppBuilder<TApp> UseContainer(ContainerBridge container)
     {
-        return WithStep(new Step(app => app.AddProvider<TProvider>()));
-    }
-
-    public AppBuilder<TApp> UseGroupRoot(string root)
-    {
-        return WithStep(new Step(app => app.UseGroupRoot(root)));
-    }
-
-    public AppBuilder<TApp> AddOperation(string name, Delegate run)
-    {
-        return WithStep(new Step(app => app.AddOperation(name, run)));
-    }
-
-    public AppBuilder<TApp> AddOperation(string name, string? description, Delegate run, Effect effect = Effect.Write)
-    {
-        return WithStep(new Step(app => app.AddOperation(name, description, run, effect)));
-    }
-
-    public AppBuilder<TApp> ScanTypes(params Assembly[] assemblies)
-    {
-        return WithStep(new Step(app => app.ScanTypes(assemblies)));
+        bridge = container ?? throw new ArgumentNullException(nameof(container));
+        return this;
     }
 
     public AppBuilder<TApp> WithApp(Func<TApp> factory)
@@ -124,51 +92,45 @@ public sealed class AppBuilder<TApp> where TApp : App
         {
             throw new InvalidOperationException($"This AppBuilder already ran {typeof(TApp).Name}. Make a new AppBuilder for the next run.");
         }
-        TApp app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
+        app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
         app.Claim();
         IServiceCollection services = host.NewServices();
-        Compose(app, services);
-        IServiceProvider provider = host.NewProvider(services, container);
+        DetectApp();
+        root.Configure(AddDefaults).InstallTo(services);
+        IServiceProvider provider = host.NewProvider(services, installed => AppContainer.Build(installed, bridge));
         app.Start(host, provider);
         return app;
     }
 
-    private void Compose(TApp app, IServiceCollection services)
+    private static AppBuilder<TApp> WithHost(AppHost host, string[]? args, IReadOnlyList<Action<CompositionRoot>> compositions)
     {
-        host.AddServices(services);
-        AppComposition composition = new AppComposition(services);
-        app.Compose(composition);
-        foreach(ICompositionStep step in steps)
+        ArgumentNullException.ThrowIfNull(host);
+        host.Claim();
+        host.UseArgs(args ?? []);
+        return new AppBuilder<TApp>(host, compositions);
+    }
+
+    private void DetectApp()
+    {
+        root.Detect(typeof(TApp).Assembly);
+        if(Assembly.GetEntryAssembly() is { } entry && entry.IsDefined(typeof(InstallerReferencesAttribute)))
         {
-            step.Apply(composition);
+            root.Detect(entry);
         }
-        services.TryAddSingleton(host.ReadArguments());
-        services.AddSingleton<IApp>(app);
-        if(services.LastOrDefault(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf)?.ImplementationInstance is not TypesOf types)
+    }
+
+    private void AddDefaults(InstallContext context)
+    {
+        context.Services.TryAddSingleton(host.ReadArguments());
+        context.Single<IApp>(app!);
+        if(!context.Services.Any(d => d.ServiceType == typeof(NoMessages)))
         {
-            services.AddTypeScan(services.LastOrDefault(d => d.ImplementationInstance is ScanList)?.ImplementationInstance is ScanList scan
-                ? TypeScopes.Of(scan.Assemblies)
-                : TypeScopes.Default(typeof(TApp)));
-            types = (TypesOf)services.Last(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf).ImplementationInstance!;
+            context.Single<IOperationProvider>(provider => new MessageProvider(
+                provider.GetRequiredService<ISerializer>(), provider.GetRequiredService<MessageCatalog>()));
         }
-        services.AddSerializer(types);
-        services.AddBus();
-        if(!services.Any(d => d.ServiceType == typeof(NoMessages)))
+        if(!context.Services.HasPipeline(typeof(OperationCall)))
         {
-            services.AddSingleton<IOperationProvider>(p => new MessageProvider(
-                p.GetRequiredService<ISerializer>(), p.GetRequiredService<TypesOf>(), p.GetRequiredService<Pipelines>(), p.GetService<GroupRoot>()));
-        }
-        if(!services.HasPipeline(typeof(OperationCall)))
-        {
-            services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
-        }
-        services.AddSingleton<OperationCatalog>();
-        services.AddSingleton(p => new OperationChannel(
-            p.GetRequiredService<OperationCatalog>(), p.GetRequiredService<IServiceScopeFactory>(),
-            p.GetRequiredService<Pipelines>(), p.GetServices<Gateway>()));
-        if(!services.Any(d => d.ServiceType == typeof(ILoggerFactory)))
-        {
-            services.AddLogging();
+            context.Services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
         }
     }
 
@@ -189,14 +151,6 @@ public sealed class AppBuilder<TApp> where TApp : App
         {
             ExceptionDispatchInfo.Capture(inner).Throw();
             throw;
-        }
-    }
-
-    private sealed class Step(Action<AppComposition> apply): ICompositionStep
-    {
-        public void Apply(AppComposition composition)
-        {
-            apply(composition);
         }
     }
 }

@@ -19,17 +19,13 @@ public class MessageTests
         Assert.That(pong.Value, Is.EqualTo(new Pong("pong ann")));
     }
 
-    [TestCase(null, "ping")]
-    [TestCase("ABox.AppHost", "tests/ping")]
-    [TestCase("ABox.AppHost", "ping")]
-    [TestCase("ABox.AppHost.Tests", "ping")]
-    [TestCase("ABox.App", "ping")]
-    public async Task The_group_is_the_first_part_below_the_group_root(string? root, string key)
+    [TestCase("tests/ping")]
+    [TestCase("ping")]
+    public async Task The_key_and_its_short_name_find_the_command(string name)
     {
-        AppBuilder<ProbeApp> builder = ProbeApp.On(new LocalHost());
-        await using ProbeApp app = (root is null ? builder : builder.UseGroupRoot(root)).Run();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).Run();
 
-        IMessageResult result = await app.SendAsync(Operation.Of(key, ("name", "bo")));
+        IMessageResult result = await app.SendAsync(Operation.Of(name, ("name", "bo")));
 
         Assert.That(result.Value, Is.EqualTo(new Pong("pong bo")));
     }

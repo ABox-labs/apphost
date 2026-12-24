@@ -85,28 +85,30 @@ The SDK reads the `hosts` list and adds the packages. The source generator reads
 |---|---|
 | `hostedApp` | The folder of the app project. Without it: the folder of the manifest |
 | `hosts` | The hosts of the artifact. Without it: each host that the project references |
-| `setup` | The method that adds the services |
 | `discovery` | How AppHost finds the operations. Without it: the commands of `ABox.Messages` |
 
 `discovery` has one key at most:
 
 ```json
-{ "discovery": { "groupRoot": "PingPong.Features" } }
 { "discovery": { "methods": { "price": ["Shop.Prices.Total"] } } }
 { "discovery": { "provider": "Shop.Operations.All" } }
 ```
 
-A library adds its services in a method of its own. It knows only the .NET interface:
+## Register services
+
+A library or an app registers its services in an installer of [`ABox.Composition`](https://www.nuget.org/packages/ABox.Composition). The library needs no AppHost reference:
 
 ```csharp
-namespace Calculator.Core;
+using ABox.Composition.Installers;
 
-public static class CalculatorSetup {
-    public static IServiceCollection AddCalculator(this IServiceCollection services) => services.AddSingleton<Tape>();
+public sealed class CalculatorInstaller: Installer {
+    protected override void Install(InstallContext context) => context.Single<Tape>();
 }
 ```
 
-The manifest names that method: `"setup": "Calculator.Core.CalculatorSetup.AddCalculator"`. AppHost calls it when it composes the app, before the app starts. Without `setup`, AppHost calls nothing.
+AppHost detects each installer, so the app has no call to it. [Domain model](docs/model.md#composition) gives the order and the functions of the builder.
+
+## Select a host
 
 If the artifact has several hosts, `APPHOST_HOST` selects the host to start. If the name is missing or unknown, the app writes the names and exits with code 2.
 

@@ -29,9 +29,9 @@ public abstract class AppHost
     {
     }
 
-    protected virtual IServiceProvider BuildProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container)
+    protected virtual IServiceProvider BuildProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider> container)
     {
-        return container?.Invoke(services) ?? services.BuildServiceProvider();
+        return container(services);
     }
 
     protected virtual void Start(IApp app)
@@ -57,7 +57,9 @@ public abstract class AppHost
 
     internal IServiceCollection NewServices()
     {
-        return CreateServices();
+        IServiceCollection services = CreateServices();
+        ConfigureServices(services);
+        return services;
     }
 
     internal void UseArgs(string[] args)
@@ -66,12 +68,7 @@ public abstract class AppHost
         Configure(Args);
     }
 
-    internal void AddServices(IServiceCollection services)
-    {
-        ConfigureServices(services);
-    }
-
-    internal IServiceProvider NewProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container)
+    internal IServiceProvider NewProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider> container)
     {
         return BuildProvider(services, container);
     }

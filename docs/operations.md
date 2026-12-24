@@ -14,7 +14,7 @@ AppHost sends each operation on the bus of `ABox.Messages`, and a method goes as
 
 | Your library | `discovery` | Sample in `samples/Cases` |
 |---|---|---|
-| Uses `ABox.Messages` | None, or `groupRoot` | `Messages` |
+| Uses `ABox.Messages` | None | `Messages` |
 | Plain classes | `methods` | `MethodList` |
 | Lists its operations in code | `provider` | `Provider` |
 | Uses AppHost, manifest for hosts | None | `CodeWithHosts` |
@@ -31,7 +31,7 @@ Shop/apphost.json                           the package ABox.AppHost.Wrapper mak
 Shop.Host/apphost.json  "../Shop"           your own host project
 ```
 
-AppHost reads the types of the app and of each project that it references. A package is not read; in code, `ScanTypes(assembly)` selects the assemblies.
+AppHost reads the commands of the app, of each project that it references, and of each package that has an installer. In code, `Detect(assembly)` adds an assembly.
 
 ## Methods
 
@@ -44,7 +44,7 @@ An entry names a type or one method. A type gives each of its public methods.
 - A list in place of the object gives operations with no group: `"methods": ["Shop.Prices.Total"]`.
 - If a type has `[Operation]` methods, only those are operations, with the name, description and effect of the attribute.
 - A method with an overload is an error of the build (`APPHOST008`).
-- The type is a singleton, unless the `setup` method registers it.
+- The type is a singleton, unless an installer registers it.
 
 ## Provider
 
@@ -59,7 +59,17 @@ public static IReadOnlyDictionary<string, Delegate> All() => new Dictionary<stri
 
 A parameter of a service type comes from the scope, a `CancellationToken` is the cancel of the call, and each other parameter is an operation value.
 
-An app that uses AppHost can name a class that implements `IOperationProvider`. In `App.Compose` and the builder, `AddProvider<T>()`, `Expose<T>(group, methods)` and `AddOperation(name, delegate)` add operations.
+An app that uses AppHost can name a class that implements `IOperationProvider`. In an installer, `App.Compose` and `Configure`, the context adds operations:
+
+```csharp
+public sealed class ShopInstaller: Installer {
+    protected override void Install(InstallContext context) {
+        context.AddProvider<ShopOperations>();
+        context.Expose<Prices>("price");
+        context.AddOperation("shop/open", () => true);
+    }
+}
+```
 
 ## Commands
 
@@ -67,32 +77,39 @@ The command type is the one definition for all hosts and for the local send:
 
 ```csharp
 [Description("Answers with pong and the name.")]
-public sealed record Ping(string Name) : ICommand<Pong>;
-public sealed record Pong(string Text) : IResponse;
+public sealed record Ping(string Name): Command<Pong>;
+public sealed record Pong(string Text);
 
-public sealed class PingHandler : IHandler<Ping, Pong> { ... }
+public sealed class PingHandler: Handler<Ping, Pong> { ... }
 ```
 
 - **Discovery:** each `ICommand` type of the hosted app that has a handler is an operation. In code, `WithoutMessageIntegration()` turns this off.
-- **Effect:** a static `Effect` on the type (`Read`, `Write`, `Delete`). Without one, the command writes.
-- **Local send:** `Result<Pong> pong = await app.SendAsync(new Ping("ann"))`. The result is typed from `ICommand<Pong>`.
+- **Effect:** the `Effect` of the command (`Read`, `Write`, `Delete`). Without an override, the command writes.
+- **Local send:** `Result<Pong> pong = await app.SendAsync(new Ping("ann"))`. The result is typed from `Command<Pong>`.
 
 ## Name and group
 
-The name is the method name without `Async`, or the command name without `Command`. A static `Name` on a command overrides it.
+The name of a command is its `Key` from `ABox.Messages`. The default key is the last part of the namespace and the name of the type without `Command`. Override it to give the command a fixed name:
+
+```csharp
+public sealed record Buy(int Count): Command<Receipt>;          // Shop.Orders.Buy: orders/buy
+
+public sealed record Ping(string Player): Command<Pong>         // rally/ping
+{
+    public override string Key => "rally/ping";
+}
+```
+
+The name of a method is the method name without `Async`.
 
 | Source | Group, the first match wins |
 |---|---|
+| Command | The part of the `Key` before the `/` |
 | Method | The group in the manifest, `[Operations("group")]`, none |
 | Provider | The name that it gives: `stock/count` |
-| Command | A static `Group`, the first part below `groupRoot`, none |
 
-```text
-"groupRoot": "PingPong.Features"
-PingPong.Features.Rally.Slices.Ping.Ping  ─► rally/ping
-```
-
-Two operations with the same full name stop the start, and the error names both.
+- Two operations with the same full name stop the start, and the error names both.
+- If only one operation has a name, a call can leave out the group: `buy` finds `orders/buy`.
 
 ## Values
 
@@ -128,18 +145,18 @@ services.AddBus();
 var inner = services.BuildServiceProvider();
 
 // Program.cs
-return await AppBuilder.Create(args).WithStep(app => app.AddGateway(inner)).Run();
+return await AppBuilder.Create(args).Configure(context => context.AddGateway(inner)).Run();
 ```
 
 ```text
 host → Operation → operation channel → gateway → serializer and bus of the app → handler
 ```
 
-- The gateway reads `ISerializer`, `TypesOf` and `Pipelines` from the given service provider. It is a provider: it lists each handled command of that container.
+- The gateway reads `ISerializer`, `MessageCatalog` and `SetupDiagnostics` from the given service provider. It is a provider: it lists each handled command of that container.
 - It sends these commands to the bus of the app container, in a new scope of that container.
 - The default provider skips a command of the gateway. Each command has one owner.
 - The AppHost bus never gets these commands. It gets only the other operations, for example an exposed method.
-- At the start, AppHost runs the checks of the bus of each container (`Pipelines.CheckStart`).
+- At the start, AppHost runs the checks of the bus of each container (`SetupDiagnostics.Check`).
 - The app owns its container: AppHost does not dispose it.
 - The app container must have the type scan, the serializer and the bus. If not, `Run` stops with an error that names the missing service.
 

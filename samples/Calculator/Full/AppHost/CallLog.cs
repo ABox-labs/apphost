@@ -1,6 +1,8 @@
 using ABox.AppHost;
-using ABox.Messages.Contracts;
-using ABox.Messages.Handlers;
+using ABox.Messages.Behaviours.Hooks;
+using ABox.Messages.Envelopes;
+using ABox.Messages.Envelopes.Results;
+using ABox.Messages.Messages;
 using Microsoft.Extensions.Logging;
 
 namespace Calculator.Full;

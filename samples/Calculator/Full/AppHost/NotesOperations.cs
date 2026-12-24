@@ -1,5 +1,5 @@
 using ABox.AppHost;
-using ABox.Messages.Contracts;
+using ABox.Messages.Messages;
 using Calculator.Core;
 
 namespace Calculator.Full;

@@ -1,4 +1,5 @@
 using System.Reflection;
+using ABox.Messages.Catalog;
 using ABox.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -50,10 +51,10 @@ public sealed class OperationSet
         return entries.Exists(entry => entry.Message == message);
     }
 
-    internal void Add(Type command, GroupRoot? root, ISerializer serializer, Gateway? gateway)
+    internal void Add(MessageEntry command, ISerializer serializer, Gateway? gateway)
     {
-        Add(new OperationEntry(CommandTypes.InfoOf(CommandTypes.NameOf(command, root), command), command.FullName ?? command.Name, command,
-            CommandTypes.ReaderOf(command, serializer), gateway));
+        Add(new OperationEntry(CommandTypes.InfoOf(command), command.Message.FullName ?? command.Message.Name, command.Message,
+            CommandTypes.ReaderOf(command.Message, serializer), gateway));
     }
 
     private OperationSet Add(OperationMethod method)
@@ -67,7 +68,7 @@ public sealed class OperationSet
         if(entries.Find(e => string.Equals(e.Info.Name, entry.Info.Name, StringComparison.OrdinalIgnoreCase)) is { } same)
         {
             throw new InvalidOperationException(
-                $"Two operations have the name '{entry.Info.Name}': {same.Target} and {entry.Target}. Give one of them a group, or set the group root of the commands.");
+                $"Two operations have the name '{entry.Info.Name}': {same.Target} and {entry.Target}. Give one of them a group, or override the key of the command.");
         }
         entries.Add(entry);
         return this;

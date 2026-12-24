@@ -1,4 +1,7 @@
 using ABox.AppHost.Hosts;
+using ABox.Composition.Autofac;
+using ABox.Messages.Behaviours.Hooks;
+using ABox.Messages.Behaviours.Validators;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,12 +14,7 @@ public class SwapTests
     public async Task Another_container_builds_the_services()
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .WithContainer(services =>
-            {
-                ContainerBuilder builder = new ContainerBuilder();
-                builder.Populate(services);
-                return new AutofacServiceProvider(builder.Build());
-            })
+            .UseContainer(new AutofacBridge())
             .Run();
 
         IMessageResult result = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "1")));
@@ -26,10 +24,10 @@ public class SwapTests
     }
 
     [Test]
-    public async Task The_standard_factory_of_a_container_package_builds_the_services()
+    public async Task The_bridge_gives_the_functions_of_its_container()
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .WithContainer(new AutofacServiceProviderFactory(), container => container.RegisterInstance(new Counter { Value = 7 }))
+            .UseContainer(new AutofacBridge(container => container.RegisterInstance(new Counter { Value = 7 })))
             .Run();
 
         Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());
@@ -41,7 +39,7 @@ public class SwapTests
     {
         WebHost host = new WebHost();
         await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"])
-            .WithContainer(new AutofacServiceProviderFactory())
+            .UseContainer(new AutofacBridge())
             .Run();
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
@@ -54,8 +52,8 @@ public class SwapTests
     {
         ScopeHost host = new ScopeHost();
         await using ProbeApp app = ProbeApp.On(host)
-            .WithServices(services => services.AddScoped<Counter>())
-            .AddOperation("count/next", (Counter counter) => ++counter.Value)
+            .Configure(context => context.Services.AddScoped<Counter>())
+            .Configure(context => context.AddOperation("count/next", (Counter counter) => ++counter.Value))
             .Run();
         using IServiceScope scope = app.Provider.CreateScope();
 
@@ -70,7 +68,7 @@ public class SwapTests
     [Test]
     public async Task The_app_can_remove_the_default_provider()
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).WithStep(app => app.WithoutMessageIntegration()).Run();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).Configure(context => context.WithoutMessageIntegration()).Run();
 
         IMessageResult ping = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
         IMessageResult typed = await app.SendAsync((object)new Ping("bo"));
@@ -82,27 +80,11 @@ public class SwapTests
     }
 
     [Test]
-    public async Task Each_ScanTypes_call_adds_assemblies_and_turns_off_the_default()
-    {
-        await using ProbeApp other = ProbeApp.On(new LocalHost()).ScanTypes(typeof(Calculator.Full.CalculatorApp).Assembly).Run();
-        await using ProbeApp both = ProbeApp.On(new LocalHost())
-            .ScanTypes(typeof(Calculator.Full.CalculatorApp).Assembly)
-            .ScanTypes(typeof(Ping).Assembly)
-            .Run();
-
-        IMessageResult missing = await other.SendAsync(Operation.Of("ping", ("name", "bo")));
-        IMessageResult found = await both.SendAsync(Operation.Of("ping", ("name", "bo")));
-
-        Assert.That(missing.Error?.Code, Is.EqualTo(Errors.NotFound));
-        Assert.That(found.Value, Is.EqualTo(new Pong("pong bo")));
-    }
-
-    [Test]
     public async Task A_validation_stage_rejects_and_an_after_stage_sees_each_result()
     {
         Seen after = new Seen();
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .WithServices(services => services
+            .Configure(context => context.Services
                 .AddSingleton(new NoNegative(on: true))
                 .AddSingleton(after))
             .Run();

@@ -8,6 +8,10 @@ public sealed class OperationCall: IMessage<object?>
         Arguments = arguments;
     }
 
+    public string Key => "app-host/operation-call";
+
+    public Effect Effect => Effect.Write;
+
     public string Name => Operation.Info.Name;
 
     public IReadOnlyDictionary<string, object?> Values => Enumerable.Range(0, Arguments.Length)

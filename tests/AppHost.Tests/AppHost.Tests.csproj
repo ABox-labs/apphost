@@ -9,17 +9,20 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="NUnit.Framework" />
-    <Using Include="ABox.Messages.Contracts" />
+    <Using Include="ABox.Messages.Envelopes" />
+    <Using Include="ABox.Messages.Envelopes.Results" />
+    <Using Include="ABox.Messages.Messages" />
     <Using Include="ABox.Messages.Handlers" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Autofac.Extensions.DependencyInjection" />
+    <PackageReference Include="ABox.Composition.Autofac" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="NUnit.Analyzers" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../samples/Calculator/Full/Calculator.Full.csproj" />
+    <ProjectReference Include="../../samples/Cases/Messages/Library/Messages.Library.csproj" />
     <ProjectReference Include="../../src/Hosts/*/*.csproj" />
     <!-- Each case runs as its own process: the manifest of an app is for the process. -->
     <ProjectReference Include="../../samples/Cases/*/App/*.csproj;../../samples/Cases/*/*.csproj" ReferenceOutputAssembly="false" />

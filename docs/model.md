@@ -21,18 +21,18 @@ code inside the app ── IApp (send, request a stop)
 | Operation channel | An `IOperationChannel`: finds the operation, makes its message and sends it to the bus |
 | `LocalHost` | A host with no transport, for tests and shells |
 | Wrapper | The app that the build of a library makes |
-| Manifest | `apphost.json`: hosted app, hosts, setup and discovery, read at build time |
-| Composition | The services and operations of the app |
+| Manifest | `apphost.json`: hosted app, hosts and discovery, read at build time |
+| Composition | The services and operations of the app, from `ABox.Composition` |
+| Installer | The entry of a library or an app: it registers services and operations |
 | `Operation` | A call from a transport: a name and JSON values |
 | `OperationInfo` | Name, parameters, result and effect of an operation |
 | Hosted app | The project that AppHost runs, and the projects that it references |
 | Discovery | How AppHost finds the operations: messages, methods or a provider |
 | Provider | An `IOperationProvider`: lists operations, each a name and a method |
 | Catalog | The operations of all providers |
-| Group root | The namespace above the groups of the commands |
 | Gateway | A provider for an app with its own container |
 
-AppHost registers the bus of `ABox.Messages` and sends each operation through it. The [core vocabulary](https://github.com/ABox-labs/core/blob/main/docs/vocabulary.md) defines the message, the handler and the bus.
+AppHost sends each operation through the bus of `ABox.Messages`. The [core vocabulary](https://github.com/ABox-labs/core/blob/main/docs/vocabulary.md) defines the message, the handler, the bus, the installer and the bridge.
 
 ## App
 
@@ -83,15 +83,28 @@ public interface IApp {
 
 ## Composition
 
-- The order is fixed: host, `App.Compose`, builder steps, defaults.
-- Each default is a choice: the app can replace it or remove it.
-- The `setup` method of the manifest adds the services of the library. It has one parameter, `IServiceCollection`, so the library does not know AppHost.
-- `WithContainer` selects the container for all hosts. It has two forms:
+[`ABox.Composition`](https://github.com/ABox-labs/core/blob/main/src/Composition/Core/README.md) composes the app. AppHost has no composition logic of its own.
+
+```text
+host ─► installers ─► manifest ─► App.Compose ─► Configure of the builder ─► defaults ─► container
+```
+
+- The last registration of a service wins. Each default is a choice: the app can replace it or remove it.
+- A library or an app registers its services in an `Installer`. AppHost detects the installers from the assembly of the `App` class and from the entry assembly.
+- An installer needs no AppHost reference. With the reference, it can also add operations.
+- `App.Compose` is for one `App` class: its values, or a service that only this app replaces.
+- The builder has the functions of the composition root:
 
 ```csharp
-builder.WithContainer(services => MakeProvider(services));
-builder.WithContainer(new AutofacServiceProviderFactory(), autofac => { });   // the second argument is optional
+AppBuilder.Create(args)
+    .Install<ShopInstaller>()                 // adds an installer that is not detected
+    .Without<DemoInstaller>()                 // leaves an installer out
+    .Detect(typeof(Order).Assembly)           // adds an assembly, its commands and its installers
+    .Configure(context => context.Single<Clock, FakeClock>())
+    .UseContainer(new AutofacBridge());       // the default is MicrosoftBridge
 ```
+
+- `UseContainer` selects the container for all hosts. A service can ask for `Scope` to make a child scope.
 
 ## Build
 
