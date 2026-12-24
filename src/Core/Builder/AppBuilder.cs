@@ -8,7 +8,7 @@ using ABox.Composition.Microsoft;
 using ABox.Messages;
 using ABox.Messages.Catalog;
 using ABox.Messages.Pipelines;
-using ABox.Serialization;
+using ABox.Serialization.Converters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

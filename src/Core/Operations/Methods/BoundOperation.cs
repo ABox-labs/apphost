@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using ABox.Serialization;
+using ABox.Serialization.Converters.Json;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;

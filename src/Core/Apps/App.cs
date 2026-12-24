@@ -87,7 +87,6 @@ public abstract class App: IApp, IAsyncDisposable
         try
         {
             channel = provider.GetRequiredService<OperationChannel>();
-            channel.CheckStart();
             host.Attach(channel, provider);
             OnStart();
             host.Open(this);

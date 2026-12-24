@@ -152,11 +152,11 @@ return await AppBuilder.Create(args).Configure(context => context.AddGateway(inn
 host → Operation → operation channel → gateway → serializer and bus of the app → handler
 ```
 
-- The gateway reads `ISerializer`, `MessageCatalog` and `SetupDiagnostics` from the given service provider. It is a provider: it lists each handled command of that container.
+- The gateway reads `ISerializer` and `MessageCatalog` from the given service provider. It is a provider: it lists each handled command of that container.
 - It sends these commands to the bus of the app container, in a new scope of that container.
 - The default provider skips a command of the gateway. Each command has one owner.
 - The AppHost bus never gets these commands. It gets only the other operations, for example an exposed method.
-- At the start, AppHost runs the checks of the bus of each container (`SetupDiagnostics.Check`).
+- Two commands with the same key in one container stop the start.
 - The app owns its container: AppHost does not dispose it.
 - The app container must have the type scan, the serializer and the bus. If not, `Run` stops with an error that names the missing service.
 

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using ABox.Messages.Catalog;
 using ABox.Serialization;
+using ABox.Serialization.Converters;
 
 namespace ABox.AppHost;
 

@@ -1,6 +1,6 @@
 using System.Reflection;
 using ABox.Messages.Catalog;
-using ABox.Serialization;
+using ABox.Serialization.Converters;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
