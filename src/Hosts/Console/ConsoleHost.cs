@@ -1,6 +1,6 @@
 namespace ABox.AppHost.Hosts;
 
-public class ConsoleHost: AppHost
+public class ConsoleHost: Host
 {
     private readonly HostLoop loop = new();
     private readonly ConsoleOutput output;

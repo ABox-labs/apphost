@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
 
-public abstract class AppHost
+public abstract class Host
 {
     private IOperationChannel? channel;
     private bool claimed;

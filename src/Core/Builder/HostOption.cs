@@ -1,6 +1,6 @@
 namespace ABox.AppHost;
 
-public sealed record HostOption(string Name, Func<AppHost> Create)
+public sealed record HostOption(string Name, Func<Host> Create)
 {
     public static HostOption? Select(IReadOnlyList<HostOption> hosts, string? name, out string error)
     {

@@ -5,7 +5,7 @@ using ModelContextProtocol.Server;
 
 namespace ABox.AppHost.Hosts;
 
-public class McpHost: AppHost
+public class McpHost: Host
 {
     private readonly HostLoop loop = new();
     private readonly Stream? input;

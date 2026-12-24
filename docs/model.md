@@ -5,7 +5,7 @@ AppHost gives any .NET app or library one entry point: select a host, compose th
 ```text
 code outside the app ── IApp ──────┐
                                    ▼
-transport ── AppHost subclass ──► operation channel ──► catalog ──► bus ──► handler ──► library
+transport ── Host subclass ─────► operation channel ──► catalog ──► bus ──► handler ──► library
                                                            ▲
                                                         providers
 code inside the app ── IApp (send, request a stop)
@@ -17,7 +17,7 @@ code inside the app ── IApp (send, request a stop)
 |---|---|
 | `AppBuilder<TApp>` | Composes one app and runs it one time |
 | `App`, `IApp` | The one handle of an app: lifecycle, container and send |
-| `AppHost` | One transport: makes an `Operation` from the input, and the output from the result |
+| `Host` | One transport: makes an `Operation` from the input, and the output from the result |
 | Operation channel | An `IOperationChannel`: finds the operation, makes its message and sends it to the bus |
 | `LocalHost` | A host with no transport, for tests and shells |
 | Wrapper | The app that the build of a library makes |
@@ -115,15 +115,19 @@ AppBuilder.Create(args)
 
 ## Namespace
 
-The namespace is `ABox.AppHost`, the same as the package. In `ABox.*` code, put the `using` after the namespace line. Above that line, `AppHost` means the namespace, and the code does not compile (`CS0118`).
+The namespace is `ABox.AppHost`, the same as the package.
+
+`Microsoft.Extensions.Hosting` also has a class `Host`, and a web project imports that namespace in each file. A custom host in such a file does not compile (`CS0104`). Put the `using` after the namespace line, or use an alias:
 
 ```csharp
 namespace ABox.Vsa;
 
-using ABox.AppHost;
+using ABox.AppHost;     // or, in place of it: using Host = ABox.AppHost.Host;
 
-class VsaHost : AppHost { }
+class VsaHost : Host { }
 ```
+
+An app that uses only the builder has no conflict.
 
 ## Non-goals
 

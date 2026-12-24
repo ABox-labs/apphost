@@ -102,7 +102,7 @@ public class SwapTests
         public int Value { get; set; }
     }
 
-    private sealed class ScopeHost: AppHost
+    private sealed class ScopeHost: Host
     {
         protected override void Configure(string[] args)
         {

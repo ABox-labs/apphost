@@ -93,7 +93,7 @@ public class ValueTests
         Assert.That(response, Does.Contain(text));
     }
 
-    private static AppBuilder<DefaultApp> Echo(AppHost host, params string[] args)
+    private static AppBuilder<DefaultApp> Echo(Host host, params string[] args)
     {
         return AppBuilder<DefaultApp>.WithHost(host, args)
             .Configure(context => context.AddOperation("x/echo", (string text) => text))

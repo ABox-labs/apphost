@@ -1,6 +1,6 @@
 namespace ABox.AppHost.Hosts;
 
-public class PipeHost: AppHost
+public class PipeHost: Host
 {
     private readonly HostLoop loop = new();
     private readonly TextReader input;

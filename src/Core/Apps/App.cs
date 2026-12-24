@@ -7,7 +7,7 @@ namespace ABox.AppHost;
 public abstract class App: IApp, IAsyncDisposable
 {
     private readonly AppLifecycle lifecycle;
-    private AppHost? host;
+    private Host? host;
     private IServiceProvider? services;
     private OperationChannel? channel;
 
@@ -79,7 +79,7 @@ public abstract class App: IApp, IAsyncDisposable
         lifecycle.Claim();
     }
 
-    internal void Start(AppHost runHost, IServiceProvider provider)
+    internal void Start(Host runHost, IServiceProvider provider)
     {
         host = runHost;
         services = provider;

@@ -118,7 +118,7 @@ public class StartStopTests
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(2));
     }
 
-    private AppBuilder<StepApp> Builder(AppHost host)
+    private AppBuilder<StepApp> Builder(Host host)
     {
         return AppBuilder<StepApp>.WithHost(host)
             .WithApp(() => new StepApp(steps))
@@ -159,7 +159,7 @@ public class StartStopTests
         }
     }
 
-    private sealed class StepHost(List<string> steps, bool fails = false): AppHost
+    private sealed class StepHost(List<string> steps, bool fails = false): Host
     {
         protected override void Configure(string[] args)
         {
