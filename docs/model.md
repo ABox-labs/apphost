@@ -52,7 +52,9 @@ public interface IApp {
 - The first stop request gives the exit code.
 - `App` owns the container. It disposes the container on each host, as the last step of the stop.
 - `OnStart` runs before the host opens its transport, and it can send. The state is `Starting` until the transport is open.
-- The stop waits for each send that runs. It has no time limit.
+- The stop waits for each send that runs, for 30 seconds at most. Override `StopLimit` in the `App` class to change it. `Timeout.InfiniteTimeSpan` turns it off.
+- At the limit, the app cancels the sends. They then have 5 seconds, or the limit if it is shorter, to end.
+- A send that still runs after that stays behind: the app disposes the container, and `Completion` gives a `TimeoutException`.
 - Only the web host starts `IHostedService`, because ASP.NET Core does it.
 - Each function that controls the app goes on `IApp`, not on the host.
 

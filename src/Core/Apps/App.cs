@@ -21,6 +21,8 @@ public abstract class App: IApp, IAsyncDisposable
 
     protected IServiceProvider? Services => State == AppState.Stopped ? null : services;
 
+    protected virtual TimeSpan StopLimit => TimeSpan.FromSeconds(30);
+
     public TaskAwaiter<int> GetAwaiter()
     {
         return Completion.GetAwaiter();
@@ -102,7 +104,7 @@ public abstract class App: IApp, IAsyncDisposable
 
     private void CloseChannel()
     {
-        channel?.Close();
+        channel?.Close(StopLimit);
     }
 
     private void WaitForSends()

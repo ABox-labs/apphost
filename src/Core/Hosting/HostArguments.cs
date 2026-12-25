@@ -4,8 +4,6 @@ namespace ABox.AppHost;
 
 public sealed class HostArguments(IReadOnlyDictionary<string, string?> values)
 {
-    public static HostArguments Empty { get; } = new(new Dictionary<string, string?>());
-
     public IReadOnlyDictionary<string, string?> All { get; } = new ReadOnlyDictionary<string, string?>(
         new Dictionary<string, string?>(values, StringComparer.OrdinalIgnoreCase));
 

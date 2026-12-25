@@ -6,6 +6,7 @@ internal sealed class OperationChannel(OperationCatalog catalog, IServiceScopeFa
 {
     private readonly AsyncLocal<bool> insideSend = new();
     private readonly CountdownEvent pending = new(1);
+    private readonly SendDeadline deadline = new();
     private bool closed;
 
     public bool IsInsideSend => insideSend.Value;
@@ -18,17 +19,18 @@ internal sealed class OperationChannel(OperationCatalog catalog, IServiceScopeFa
         return found.Error is { } error ? error : found.Value.Info;
     }
 
-    public void Close()
+    public void Close(TimeSpan limit)
     {
         if(!Interlocked.Exchange(ref closed, true))
         {
+            deadline.Start(limit);
             pending.Signal();
         }
     }
 
     public void WaitForSends()
     {
-        pending.Wait();
+        deadline.WaitFor(pending);
     }
 
     public Task<IMessageResult> SendAsync(object message, CancellationToken ct = default, IServiceProvider? scope = null)
@@ -46,7 +48,15 @@ internal sealed class OperationChannel(OperationCatalog catalog, IServiceScopeFa
     private async Task<IMessageResult> RunAsync(object message, IServiceProvider? scope, CancellationToken ct)
     {
         insideSend.Value = true;
-        return await RouteAsync(message, scope, ct).ConfigureAwait(false);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Cancelled);
+        try
+        {
+            return await deadline.WaitAsync(RouteAsync(message, scope, either.Token)).ConfigureAwait(false);
+        }
+        catch(OperationCanceledException) when(deadline.Cancelled.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            return (Result<Unit>)Errors.Of(Errors.NotRunning, "The app stopped before the send ended.");
+        }
     }
 
     private async Task<IMessageResult> RouteAsync(object message, IServiceProvider? scope, CancellationToken ct)

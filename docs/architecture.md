@@ -60,6 +60,9 @@ This document says how the projects reference each other, where code goes, and w
 - Do not add a flag to `App`. Add a phase to `AppPhase`, and make the move in `AppLifecycle`.
 - `AppLifecycle` never runs code of the app or of the host inside its lock.
 - A stop request during the start waits until the start ends.
+- `SendDeadline` has the time limit of the stop. The limit starts when the channel closes, so it also frees a host that waits for a send in its `Stop`.
+- The limit does not end a handler that blocks its thread, because .NET cannot stop a thread. In such a case the console, pipe and MCP hosts wait for the handler.
+- `OnStop` and the `Stop` of a host have no limit of their own.
 - The stop waits for each send. A stop inside a send must only ask for the stop, or it waits for itself. `OperationChannel.IsInsideSend` tells if the code is inside a send.
 - The queued stop runs without the execution context of the send, so `IsInsideSend` is false there.
 - A handler can throw through the bus. `BusSends` makes the error result, because the channel is the edge of the app.
