@@ -25,6 +25,14 @@
     <UpToDateCheckInput Include="$(AppHostManifest)" />
   </ItemGroup>
 
+  <!--
+    AppHostWrap is only for this library. The app also references the projects that the library references, without the property.
+    If they get it from here, MSBuild builds each one two times at the same time, and the two builds write the same files.
+  -->
+  <ItemGroup>
+    <ProjectReference Update="@(ProjectReference)" GlobalPropertiesToRemove="%(ProjectReference.GlobalPropertiesToRemove);AppHostWrap" />
+  </ItemGroup>
+
   <!-- A library with several target frameworks builds each one, then the wrapper one time. -->
   <Target Name="BuildAppHostWrapper" AfterTargets="Build"
           Condition="'$(AppHostWrap)' == 'true' and ('$(TargetFrameworks)' == '' or '$(IsCrossTargetingBuild)' == 'true')">
