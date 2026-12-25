@@ -18,8 +18,13 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(AppHostHostedApp)' != ''">
     <_AppHostHostedProject Include="$(AppHostHostedApp)/*.csproj;$(AppHostHostedApp)/*.fsproj;$(AppHostHostedApp)/*.vbproj" />
-    <!-- AppHostWrap=false: the library must not start the build of a wrapper of its own. -->
-    <ProjectReference Include="@(_AppHostHostedProject)" Exclude="$(MSBuildProjectFullPath)" AdditionalProperties="AppHostWrap=false" />
+    <ProjectReference Include="@(_AppHostHostedProject)" Exclude="$(MSBuildProjectFullPath)" />
+    <!--
+      AppHostWrap=false: the library must not start the build of a wrapper of its own.
+      A library with no manifest has no wrapper. It does not get the property, because MSBuild builds a project
+      one time for each set of properties.
+    -->
+    <ProjectReference Update="@(_AppHostHostedProject)" Condition="Exists('$(AppHostHostedApp)/apphost.json')" AdditionalProperties="AppHostWrap=false" />
   </ItemGroup>
   <Target Name="CheckAppHostHostedApp" BeforeTargets="PrepareForBuild" Condition="'$(AppHostHostedApp)' != ''">
     <PropertyGroup>
