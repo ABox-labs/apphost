@@ -35,8 +35,8 @@ public class MessageTests
     {
         StringWriter output = new StringWriter();
 
-        int exit = await AppBuilder<ProbeApp>.WithHost(new ConsoleHost(output, new StringWriter()), ["ping", "--name", "bo"])
-            .Run().Completion.WaitAsync(wait);
+        int exit = await new AppBuilder<ProbeApp>().UseHost(new ConsoleHost(output, new StringWriter()))
+            .Run(["ping", "--name", "bo"]).Completion.WaitAsync(wait);
 
         Assert.That(exit, Is.EqualTo(0));
         Assert.That(output.ToString(), Does.Contain("pong bo"));
@@ -48,7 +48,7 @@ public class MessageTests
         StringReader input = new StringReader("""{"id":1,"operation":"ping","values":{"name":"bo"}}""");
         StringWriter output = new StringWriter();
 
-        await AppBuilder<ProbeApp>.WithHost(new PipeHost(input, output)).Run().Completion.WaitAsync(wait);
+        await new AppBuilder<ProbeApp>().UseHost(new PipeHost(input, output)).Run().Completion.WaitAsync(wait);
         JsonElement line = JsonDocument.Parse(output.ToString()).RootElement;
 
         Assert.That(line.GetProperty("value").GetProperty("text").GetString(), Is.EqualTo("pong bo"));
@@ -58,7 +58,7 @@ public class MessageTests
     public async Task Web_runs_the_command_with_the_method_of_its_effect()
     {
         WebHost host = new WebHost();
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"]).Run();
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(host).Run(["--urls", "http://127.0.0.1:0"]);
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         HttpResponseMessage pong = await http.GetAsync("/api/ping?name=bo");

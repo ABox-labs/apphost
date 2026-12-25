@@ -145,9 +145,9 @@ services.AddBus();
 var inner = services.BuildServiceProvider();
 
 // Program.cs
-return await AppBuilder.Create(args)
+return await new AppBuilder<DefaultApp>()
     .UseRoot(new CompositionRoot().Configure(context => context.AddGateway(inner)))
-    .Run();
+    .Run(args);
 ```
 
 ```text

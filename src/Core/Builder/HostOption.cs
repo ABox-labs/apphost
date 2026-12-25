@@ -23,4 +23,9 @@ public sealed record HostOption(string Name, Func<Host> Create)
             error = $"The host '{name}' is not in this artifact. The hosts are: {names}.";
         return found;
     }
+
+    internal static Host HostOf(IReadOnlyList<HostOption> hosts, string? name)
+    {
+        return Select(hosts, name, out string error) is { } selected ? selected.Create() : new NoHost(error);
+    }
 }

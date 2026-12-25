@@ -22,7 +22,7 @@ internal sealed class AppLifecycle(string name, Func<Exception?> close)
     public bool TakesSends => Phase is AppPhase.Starting or AppPhase.Running or AppPhase.StopRequested;
 
     public Task<int> Completion => HasStarted ? completion.Task : throw new InvalidOperationException(
-        $"{name} does not run. Run it with AppBuilder<{name}>.WithHost(host).Run().");
+        $"{name} does not run. Run it with new AppBuilder<{name}>().Run(args).");
 
     private AppPhase Phase
     {

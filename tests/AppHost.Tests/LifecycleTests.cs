@@ -92,13 +92,13 @@ public class LifecycleTests
         LocalHost host = new LocalHost();
         ProbeApp.On(host).Run().Stop();
 
-        Assert.Throws<InvalidOperationException>(() => AppBuilder<ProbeApp>.WithHost(host));
+        Assert.Throws<InvalidOperationException>(() => ProbeApp.On(host).Run());
     }
 
     [Test]
     public async Task A_stop_request_in_OnStart_runs_after_Run()
     {
-        StopsAtStart app = AppBuilder<StopsAtStart>.WithHost(new LocalHost()).Run();
+        StopsAtStart app = new AppBuilder<StopsAtStart>().UseHost(new LocalHost()).Run();
 
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(7));
     }

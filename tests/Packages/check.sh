@@ -130,7 +130,7 @@ runs "Hello and bye Cy" greet bye --name Cy
 
 # The same library from the folder of a host project.
 app hosted WithSdk.csproj
-echo 'return await ABox.AppHost.AppBuilder.Create(args).Run();' > hosted/Program.cs
+echo 'return await ABox.AppHost.AppBuilder.Run(args);' > hosted/Program.cs
 echo '{ "hostedApp": "../library", "hosts": ["Console"] }' > hosted/apphost.json
 dotnet build hosted -o hosted/out
 output=$(dotnet hosted/out/App.dll leave --name Di)

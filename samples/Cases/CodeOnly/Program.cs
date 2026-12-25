@@ -2,6 +2,7 @@ using ABox.AppHost;
 using ABox.AppHost.Hosts;
 using ABox.Composition;
 
-return await AppBuilder<DefaultApp>.WithHost(new ConsoleHost(), args)
+return await new AppBuilder<DefaultApp>()
+    .UseHost(new ConsoleHost())
     .UseRoot(new CompositionRoot().Configure(context => context.AddOperation("greet/hello", (string name) => $"Hello {name}")))
-    .Run();
+    .Run(args);

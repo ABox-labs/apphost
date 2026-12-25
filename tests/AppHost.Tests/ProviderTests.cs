@@ -48,7 +48,7 @@ public class ProviderTests
 
     private static AppBuilder<DefaultApp> App()
     {
-        return AppBuilder<DefaultApp>.WithHost(new LocalHost());
+        return new AppBuilder<DefaultApp>().UseHost(new LocalHost());
     }
 
     public sealed class Tools

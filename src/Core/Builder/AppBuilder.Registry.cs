@@ -25,8 +25,8 @@ public static class AppBuilder
         Registration.Operations.Add(add);
     }
 
-    public static AppBuilder<DefaultApp> Create(string[] args)
+    public static DefaultApp Run(params string[] args)
     {
-        return AppBuilder<DefaultApp>.Create(args);
+        return new AppBuilder<DefaultApp>().Run(args);
     }
 }

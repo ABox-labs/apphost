@@ -20,7 +20,7 @@ public class ValueTests
         }
 
         StringWriter console = new StringWriter();
-        await Echo(new ConsoleHost(console), "x", "echo", "--text", text).Run().Completion.WaitAsync(wait);
+        await Echo(new ConsoleHost(console)).Run("x", "echo", "--text", text).Completion.WaitAsync(wait);
         Assert.That(console.ToString(), Is.EqualTo(text + Environment.NewLine), "console");
 
         StringWriter pipe = new StringWriter();
@@ -29,7 +29,7 @@ public class ValueTests
         Assert.That(JsonDocument.Parse(pipe.ToString()).RootElement.GetProperty("value").GetString(), Is.EqualTo(text), "pipe");
 
         WebHost host = new WebHost();
-        await using DefaultApp web = Echo(host, "--urls", "http://127.0.0.1:0").Run();
+        await using DefaultApp web = Echo(host).Run("--urls", "http://127.0.0.1:0");
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
         HttpResponseMessage body = await http.PostAsJsonAsync("/api/x/echo", new { text });
         HttpResponseMessage query = await http.PostAsync($"/api/x/echo?text={Uri.EscapeDataString(text)}", null);
@@ -43,7 +43,7 @@ public class ValueTests
     public async Task The_command_line_reads_a_list_from_JSON_text(string numbers, int code, string sum)
     {
         StringWriter output = new StringWriter();
-        DefaultApp app = Echo(new ConsoleHost(output, new StringWriter()), "x", "sum", "--numbers", numbers).Run();
+        DefaultApp app = Echo(new ConsoleHost(output, new StringWriter())).Run("x", "sum", "--numbers", numbers);
 
         Assert.That(await app.Completion.WaitAsync(wait), Is.EqualTo(code));
         Assert.That(output.ToString().Trim(), Is.EqualTo(sum));
@@ -80,8 +80,8 @@ public class ValueTests
     public async Task The_web_host_reads_a_body_only_if_it_is_not_empty(string header, string body, string status, string text)
     {
         WebHost host = new WebHost();
-        await using DefaultApp app = AppBuilder<DefaultApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"])
-            .UseRoot(Roots.Tests().Configure(context => context.AddOperation("x/default", (string text = "none") => text))).Run();
+        await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(host)
+            .UseRoot(Roots.Tests().Configure(context => context.AddOperation("x/default", (string text = "none") => text))).Run(["--urls", "http://127.0.0.1:0"]);
         using TcpClient client = new TcpClient();
         await client.ConnectAsync("127.0.0.1", new Uri(host.Urls[0]).Port);
         string request = $"POST /api/x/default HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{header}\r\n{body}";
@@ -93,9 +93,9 @@ public class ValueTests
         Assert.That(response, Does.Contain(text));
     }
 
-    private static AppBuilder<DefaultApp> Echo(Host host, params string[] args)
+    private static AppBuilder<DefaultApp> Echo(Host host)
     {
-        return AppBuilder<DefaultApp>.WithHost(host, args)
+        return new AppBuilder<DefaultApp>().UseHost(host)
             .UseRoot(Roots.Tests()
                 .Configure(context => context.AddOperation("x/echo", (string text) => text))
                 .Configure(context => context.AddOperation("x/sum", (int[] numbers) => numbers.Sum())));

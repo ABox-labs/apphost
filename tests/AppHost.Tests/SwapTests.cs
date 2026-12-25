@@ -38,9 +38,9 @@ public class SwapTests
     public async Task The_web_host_uses_the_container_of_the_builder()
     {
         WebHost host = new WebHost();
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"])
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(host)
             .UseContainer(new AutofacBridge())
-            .Run();
+            .Run(["--urls", "http://127.0.0.1:0"]);
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());

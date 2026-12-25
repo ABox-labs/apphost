@@ -34,6 +34,20 @@ code inside the app ── IApp (send, request a stop)
 
 AppHost sends each operation through the bus of `ABox.Messages`. The [core vocabulary](https://github.com/ABox-labs/core/blob/main/docs/vocabulary.md) defines the message, the handler, the bus, the installer and the bridge.
 
+## Run
+
+`Run(args)` starts the app and returns it. It is the only start call, and it is the last call.
+
+```csharp
+return await AppBuilder.Run(args);                                          // no options
+
+ShopApp app = new AppBuilder<ShopApp>().UseHost(new LocalHost()).Run();     // your App class and your host
+```
+
+- Without `UseHost`, `Run` selects the host of the artifact with `APPHOST_HOST`, and adds the operations of the manifest.
+- With `UseHost`, the app does not use the manifest. The code selects the host and adds the operations.
+- `await` on the app gives the exit code.
+
 ## App
 
 ```csharp
@@ -101,12 +115,13 @@ The builder has two optional functions for the composition:
 | `UseContainer(bridge)` | The container, on all hosts | `MicrosoftBridge` |
 
 ```csharp
-AppBuilder.Create(args)
+return await new AppBuilder<ShopApp>()
     .UseRoot(new CompositionRoot()
         .Detect()                                                  // finds the installers
         .Without<DemoInstaller>()                                  // leaves an installer out
         .Configure(context => context.Single<Clock, FakeClock>())) // replaces a service
-    .UseContainer(new AutofacBridge());
+    .UseContainer(new AutofacBridge())
+    .Run(args);
 ```
 
 - A root of the app decides its own detection. AppHost adds only its services, the operations of the manifest and the defaults.

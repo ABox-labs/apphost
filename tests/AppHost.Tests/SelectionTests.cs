@@ -2,6 +2,7 @@ using Calculator.Full;
 
 namespace ABox.AppHost.Tests;
 
+[NonParallelizable]
 public class SelectionTests
 {
     private static readonly HostOption consoleOption = new("Console", () => new LocalHost());
@@ -33,18 +34,20 @@ public class SelectionTests
         Assert.That(error, Does.Contain("'mcp'").And.Contain("Console"));
     }
 
-    [Test]
-    public async Task A_failed_selection_exits_with_2()
+    [TestCase("nope", 2)]
+    [TestCase("console", 0)]
+    public async Task Run_selects_the_host_by_the_variable(string name, int exitCode)
     {
-        Assert.That(await AppBuilder<CalculatorApp>.Create([], "mcp", [consoleOption]).Run(), Is.EqualTo(2));
-    }
-
-    [Test]
-    public async Task The_selected_host_runs_the_app()
-    {
-        HostOption console = new HostOption("Console", () => new Hosts.ConsoleHost());
-        string[] args = ["calc", "add", "--a", "2", "--b", "3"];
-        Assert.That(await AppBuilder<CalculatorApp>.Create(args, "console", [console]).Run(), Is.EqualTo(0));
+        string? before = Environment.GetEnvironmentVariable(AppBuilder.HostVariable);
+        Environment.SetEnvironmentVariable(AppBuilder.HostVariable, name);
+        try
+        {
+            Assert.That(await new AppBuilder<CalculatorApp>().Run("calc", "add", "--a", "2", "--b", "3"), Is.EqualTo(exitCode));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AppBuilder.HostVariable, before);
+        }
     }
 
     [Test]

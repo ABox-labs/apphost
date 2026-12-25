@@ -50,7 +50,7 @@ public class StartStopTests
     public async Task The_web_host_keeps_the_container_until_the_sends_end()
     {
         TaskCompletionSource started = new TaskCompletionSource();
-        StepApp app = AppBuilder<StepApp>.WithHost(new WebHost(), ["--urls", "http://127.0.0.1:0"])
+        StepApp app = new AppBuilder<StepApp>().UseHost(new WebHost())
             .WithApp(() => new StepApp(steps))
             .UseRoot(Roots.Tests()
                 .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)))
@@ -60,7 +60,7 @@ public class StartStopTests
                 await Task.Delay(300);
                 return ending.Ended;
             })))
-            .Run();
+            .Run(["--urls", "http://127.0.0.1:0"]);
 
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/slow"));
         await started.Task;
@@ -128,7 +128,7 @@ public class StartStopTests
         {
             root.Configure(step);
         }
-        return AppBuilder<StepApp>.WithHost(host).WithApp(() => new StepApp(steps)).UseRoot(root);
+        return new AppBuilder<StepApp>().UseHost(host).WithApp(() => new StepApp(steps)).UseRoot(root);
     }
 
     private sealed class StepApp(List<string> steps): App

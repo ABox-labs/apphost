@@ -116,7 +116,7 @@ public class CompositionTests
     public async Task Each_host_gives_the_child_scopes_of_the_composition([Values] bool web)
     {
         Host host = web ? new WebHost() : new LocalHost();
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(host, web ? ["--urls", "http://127.0.0.1:0"] : []).Run();
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(host).Run(web ? ["--urls", "http://127.0.0.1:0"] : []);
 
         using OwnedScope child = app.Provider.GetRequiredService<Scope>().CreateChild();
 
