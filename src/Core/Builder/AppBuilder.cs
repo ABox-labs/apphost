@@ -17,25 +17,22 @@ namespace ABox.AppHost;
 public sealed class AppBuilder<TApp> where TApp : App
 {
     private readonly Host host;
-    private readonly CompositionRoot root = new();
-    private ContainerBridge bridge = new MicrosoftBridge();
+    private readonly HostRegistration registration;
+    private CompositionRoot? root;
+    private ContainerBridge? bridge;
     private Func<TApp> create = Create;
     private TApp? app;
     private bool ran;
 
-    private AppBuilder(Host host, IReadOnlyList<Action<CompositionRoot>> compositions)
+    private AppBuilder(Host host, HostRegistration registration)
     {
         this.host = host;
-        foreach(Action<CompositionRoot> compose in compositions)
-        {
-            compose(root);
-        }
-        root.Configure(context => app!.Compose(context));
+        this.registration = registration;
     }
 
     public static AppBuilder<TApp> WithHost(Host host, string[]? args = null)
     {
-        return WithHost(host, args, []);
+        return WithHost(host, args, new HostRegistration());
     }
 
     public static AppBuilder<TApp> Create(string[] args)
@@ -47,30 +44,12 @@ public sealed class AppBuilder<TApp> where TApp : App
     {
         ArgumentNullException.ThrowIfNull(args);
         HostOption? selected = HostOption.Select(hosts, hostName, out string? error);
-        return WithHost(selected is null ? new NoHost(error) : selected.Create(), args, AppBuilder.Compositions);
+        return WithHost(selected is null ? new NoHost(error) : selected.Create(), args, AppBuilder.Registration);
     }
 
-    public AppBuilder<TApp> Detect(Assembly assembly)
+    public AppBuilder<TApp> UseRoot(CompositionRoot replacement)
     {
-        root.Detect(assembly);
-        return this;
-    }
-
-    public AppBuilder<TApp> Install<TInstaller>() where TInstaller : Installer, new()
-    {
-        root.Install<TInstaller>();
-        return this;
-    }
-
-    public AppBuilder<TApp> Without<TInstaller>() where TInstaller : Installer
-    {
-        root.Without<TInstaller>();
-        return this;
-    }
-
-    public AppBuilder<TApp> Configure(Action<InstallContext> configure)
-    {
-        root.Configure(configure);
+        root = replacement ?? throw new ArgumentNullException(nameof(replacement));
         return this;
     }
 
@@ -95,28 +74,46 @@ public sealed class AppBuilder<TApp> where TApp : App
         app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
         app.Claim();
         IServiceCollection services = host.NewServices();
-        DetectApp();
-        root.Configure(AddDefaults).InstallTo(services);
-        IServiceProvider provider = host.NewProvider(services, installed => AppContainer.Build(installed, bridge));
+        AppInstallation installation = new AppInstallation(root ?? DefaultRoot(), AddApp);
+        if(root is not null && bridge is null)
+        {
+            installation.RejectContainer();
+        }
+        installation.InstallTo(services);
+        IServiceProvider provider = host.NewProvider(services, installed => AppContainer.Build(installed, bridge ?? new MicrosoftBridge()));
         app.Start(host, provider);
         return app;
     }
 
-    private static AppBuilder<TApp> WithHost(Host host, string[]? args, IReadOnlyList<Action<CompositionRoot>> compositions)
+    private static AppBuilder<TApp> WithHost(Host host, string[]? args, HostRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(host);
         host.Claim();
         host.UseArgs(args ?? []);
-        return new AppBuilder<TApp>(host, compositions);
+        return new AppBuilder<TApp>(host, registration);
     }
 
-    private void DetectApp()
+    private CompositionRoot DefaultRoot()
     {
-        root.Detect(typeof(TApp).Assembly);
+        CompositionRoot detecting = new CompositionRoot().Detect(typeof(TApp).Assembly);
         if(Assembly.GetEntryAssembly() is { } entry && entry.IsDefined(typeof(InstallerReferencesAttribute)))
         {
-            root.Detect(entry);
+            detecting.Detect(entry);
         }
+        foreach(string project in registration.Projects)
+        {
+            detecting.Detect(Assembly.Load(project));
+        }
+        return detecting;
+    }
+
+    private void AddApp(InstallContext context)
+    {
+        foreach(Action<InstallContext> add in registration.Operations)
+        {
+            add(context);
+        }
+        AddDefaults(context);
     }
 
     private void AddDefaults(InstallContext context)

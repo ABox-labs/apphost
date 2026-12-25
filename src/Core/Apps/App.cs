@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using ABox.Composition.Installers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
@@ -62,10 +61,6 @@ public abstract class App: IApp, IAsyncDisposable
             await ((Task)Completion).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
         GC.SuppressFinalize(this);
-    }
-
-    protected internal virtual void Compose(InstallContext context)
-    {
     }
 
     protected virtual void OnStart()

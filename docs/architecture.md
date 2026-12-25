@@ -32,8 +32,9 @@ This document says how the projects reference each other, where code goes, and w
 
 - The API is `AppBuilder`, `App` and `Host`. Do not add an entry type, and do not subclass the builder.
 - Put each function that controls the app on `IApp`, not on the host.
-- Each default is a choice. Register it in `AppHostInstaller`, which installs before the app, so the app can replace it. A default that depends on the choices of the app goes in `AppBuilder.AddDefaults`.
-- A function that adds operations is an extension of `InstallContext`, so it is the same in an installer, `App.Compose` and `Configure`.
+- Each default is a choice. Register it in `AppHostInstaller` in a form that the app can replace, for example `TryAdd`. A default that depends on the choices of the app goes in `AppBuilder.AddDefaults`.
+- A function that adds operations is an extension of `InstallContext`, so it is the same in an installer and in `Configure` of the root.
+- The builder has only two functions for the composition: `UseRoot` and `UseContainer`. Do not copy a function of `CompositionRoot` to the builder.
 - Do not infer the host from the input.
 
 ## Hosts
@@ -54,7 +55,7 @@ This document says how the projects reference each other, where code goes, and w
 
 ## Start and stop
 
-- The start order: install, build the container, check the bus, `OnStart`, `Start` of the host. The stop order: `OnStop`, close the channel, `Stop` of the host, wait for the sends, dispose the container. `App` has both orders.
+- The start order: install, build the container, find the operations, `OnStart`, `Start` of the host. The stop order: `OnStop`, close the channel, `Stop` of the host, wait for the sends, dispose the container. `App` has both orders.
 - `App` only orchestrates. Each behavior has its own internal class: `AppLifecycle` has the phase of the app and each permitted move, `AppThread` runs the stop on the thread of the app, and `OperationChannel` routes and counts the sends.
 - Do not add a flag to `App`. Add a phase to `AppPhase`, and make the move in `AppLifecycle`.
 - `AppLifecycle` never runs code of the app or of the host inside its lock.

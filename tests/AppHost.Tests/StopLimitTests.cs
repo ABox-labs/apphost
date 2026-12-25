@@ -99,7 +99,7 @@ public class StopLimitTests
     {
         return AppBuilder<LimitApp>.WithHost(host, args)
             .WithApp(() => new LimitApp(limit))
-            .Configure(context => context.AddOperation("app/slow", slow))
+            .UseRoot(Roots.Tests().Configure(context => context.AddOperation("app/slow", slow)))
             .Run();
     }
 

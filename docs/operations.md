@@ -31,7 +31,7 @@ Shop/apphost.json                           the package ABox.AppHost.Wrapper mak
 Shop.Host/apphost.json  "../Shop"           your own host project
 ```
 
-AppHost reads the commands of the app, of each project that it references, and of each package that has an installer. In code, `Detect(assembly)` adds an assembly.
+AppHost reads the commands of the app, of each project that it references, and of each package that has an installer. With [your own root](model.md#composition), the root selects the assemblies.
 
 ## Methods
 
@@ -59,7 +59,7 @@ public static IReadOnlyDictionary<string, Delegate> All() => new Dictionary<stri
 
 A parameter of a service type comes from the scope, a `CancellationToken` is the cancel of the call, and each other parameter is an operation value.
 
-An app that uses AppHost can name a class that implements `IOperationProvider`. In an installer, `App.Compose` and `Configure`, the context adds operations:
+An app that uses AppHost can name a class that implements `IOperationProvider`. In an installer and in `Configure` of the root, the context adds operations:
 
 ```csharp
 public sealed class ShopInstaller: Installer {
@@ -145,7 +145,9 @@ services.AddBus();
 var inner = services.BuildServiceProvider();
 
 // Program.cs
-return await AppBuilder.Create(args).Configure(context => context.AddGateway(inner)).Run();
+return await AppBuilder.Create(args)
+    .UseRoot(new CompositionRoot().Configure(context => context.AddGateway(inner)))
+    .Run();
 ```
 
 ```text

@@ -41,8 +41,8 @@ APPHOST_HOST=web dotnet Calculator.dll --urls http://localhost:5080 # POST /api/
 | Level | You write | Sample |
 |---|---|---|
 | Default | The manifest and one line | `samples/Calculator/Default` |
-| Minimal | The same, plus one change to the builder | `samples/Calculator/Minimal` |
-| Full | Your `App` class, a provider and a log of each call | `samples/Calculator/Full` |
+| Minimal | The same, plus your own composition root | `samples/Calculator/Minimal` |
+| Full | Your `App` class, an installer, a provider and a log of each call | `samples/Calculator/Full` |
 
 `samples/Cases` has one small sample for each discovery. [Operations](docs/operations.md) shows which one to use.
 
@@ -106,7 +106,7 @@ public sealed class CalculatorInstaller: Installer {
 }
 ```
 
-AppHost detects each installer, so the app has no call to it. [Domain model](docs/model.md#composition) gives the order and the functions of the builder.
+AppHost detects each installer, so the app has no call to it. [Domain model](docs/model.md#composition) gives the order, and how to use your own composition root.
 
 ## Select a host
 
