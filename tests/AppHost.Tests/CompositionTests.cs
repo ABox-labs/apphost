@@ -1,7 +1,11 @@
 using ABox.AppHost.Hosts;
+using ABox.Composition;
+using ABox.Composition.Autofac;
 using ABox.Composition.Installers;
+using ABox.Composition.Microsoft;
 using ABox.Composition.Scopes;
 using ABox.Messages;
+using Autofac.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost.Tests;
@@ -18,30 +22,75 @@ public class CompositionTests
     }
 
     [Test]
-    public async Task Without_leaves_an_installer_out()
+    public async Task The_root_of_the_builder_replaces_the_default_root()
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).Without<OriginInstaller>().Run();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Without<OriginInstaller>()).Run();
 
         Assert.That(app.Provider.GetService<Origin>(), Is.Null);
     }
 
     [Test]
-    public async Task The_app_class_replaces_an_installer_and_the_builder_replaces_the_app_class()
+    public async Task Configure_of_the_root_replaces_a_service_of_an_installer()
     {
-        await using OriginApp app = AppBuilder<OriginApp>.WithHost(new LocalHost()).Run();
-        await using OriginApp built = AppBuilder<OriginApp>.WithHost(new LocalHost())
-            .Configure(context => context.Single(new Origin("builder")))
+        await using ProbeApp app = ProbeApp.On(new LocalHost())
+            .UseRoot(Roots.Calculator().Configure(context => context.Single(new Origin("root"))))
             .Run();
 
-        Assert.That(app.Origin, Is.EqualTo("app"));
-        Assert.That(built.Origin, Is.EqualTo("builder"));
+        Assert.That(app.Provider.GetRequiredService<Origin>().Name, Is.EqualTo("root"));
+    }
+
+    [Test]
+    public async Task A_root_that_detects_nothing_gets_only_the_services_of_AppHost()
+    {
+        await using ProbeApp app = ProbeApp.On(new LocalHost())
+            .UseRoot(new CompositionRoot().Configure(context => context.AddOperation("app/one", () => 1)))
+            .Run();
+
+        IMessageResult one = await app.SendAsync(Operation.Of("app/one"));
+        IMessageResult ping = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
+
+        Assert.That(one.Value, Is.EqualTo(1));
+        Assert.That(ping.Error?.Code, Is.EqualTo(Errors.NotFound));
+        Assert.That(app.Provider.GetService<Origin>(), Is.Null);
+    }
+
+    [Test]
+    public async Task Two_apps_can_use_one_root()
+    {
+        CompositionRoot root = Roots.Calculator();
+        await using ProbeApp first = ProbeApp.On(new LocalHost()).UseRoot(root).Run();
+        await using ProbeApp second = ProbeApp.On(new LocalHost()).UseRoot(root).Run();
+
+        Assert.That(first.Provider.GetServices<IApp>(), Is.EqualTo(new[] { first }));
+        Assert.That(second.Provider.GetServices<IApp>(), Is.EqualTo(new[] { second }));
+    }
+
+    [Test]
+    public void A_root_with_its_own_container_stops_the_start()
+    {
+        AppBuilder<ProbeApp> builder = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().UseContainer(new MicrosoftBridge()));
+
+        InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() => builder.Run());
+
+        Assert.That(error!.Message, Does.Contain("UseContainer of the AppBuilder"));
+    }
+
+    [Test]
+    public async Task The_container_of_the_builder_replaces_the_container_of_the_root()
+    {
+        await using ProbeApp app = ProbeApp.On(new LocalHost())
+            .UseRoot(Roots.Calculator().UseContainer(new MicrosoftBridge()))
+            .UseContainer(new AutofacBridge())
+            .Run();
+
+        Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());
     }
 
     [Test]
     public async Task Detect_adds_the_commands_of_an_assembly_to_the_commands_of_the_app()
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .Detect(typeof(PingPong.Features.Rally.Slices.Ping.Ping).Assembly)
+            .UseRoot(Roots.Calculator().Detect(typeof(PingPong.Features.Rally.Slices.Ping.Ping).Assembly))
             .Run();
 
         IMessageResult library = await app.SendAsync(Operation.Of("rally/ping", ("player", "ann")));
@@ -55,7 +104,7 @@ public class CompositionTests
     public async Task An_app_with_no_default_pipeline_runs_its_operations()
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .Configure(context => context.Services.WithoutDefaultPipeline().AddPipeline(new(typeof(ICommand))))
+            .UseRoot(Roots.Calculator().Configure(context => context.Services.WithoutDefaultPipeline().AddPipeline(new(typeof(ICommand)))))
             .Run();
 
         IMessageResult sum = await app.SendAsync(Operation.Of("calc/add", ("a", 1), ("b", 2)));
@@ -81,16 +130,6 @@ public class CompositionTests
         protected override void Install(InstallContext context)
         {
             context.Single(new Origin("installer"));
-        }
-    }
-
-    public sealed class OriginApp: App
-    {
-        public string? Origin => Services?.GetRequiredService<Origin>().Name;
-
-        protected override void Compose(InstallContext context)
-        {
-            context.Single(new Origin("app"));
         }
     }
 }

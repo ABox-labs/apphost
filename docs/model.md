@@ -86,25 +86,33 @@ public interface IApp {
 [`ABox.Composition`](https://github.com/ABox-labs/core/blob/main/src/Composition/Core/README.md) composes the app. AppHost has no composition logic of its own.
 
 ```text
-host ─► installers ─► manifest ─► App.Compose ─► Configure of the builder ─► defaults ─► container
+host ─► installers ─► Configure of the root ─► manifest ─► defaults ─► container
 ```
 
+- A library or an app registers its services in an `Installer`. An installer needs no AppHost reference. With the reference, it can also add operations.
+- If the builder has no root, AppHost makes the default root. It detects the installers from the assembly of the `App` class, from the entry assembly and from the projects of the hosted app.
 - The last registration of a service wins. Each default is a choice: the app can replace it or remove it.
-- A library or an app registers its services in an `Installer`. AppHost detects the installers from the assembly of the `App` class and from the entry assembly.
-- An installer needs no AppHost reference. With the reference, it can also add operations.
-- `App.Compose` is for one `App` class: its values, or a service that only this app replaces.
-- The builder has the functions of the composition root:
+
+The builder has two optional functions for the composition:
+
+| Function | Replaces | Default |
+|---|---|---|
+| `UseRoot(root)` | The composition root | A root that detects all installers |
+| `UseContainer(bridge)` | The container, on all hosts | `MicrosoftBridge` |
 
 ```csharp
 AppBuilder.Create(args)
-    .Install<ShopInstaller>()                 // adds an installer that is not detected
-    .Without<DemoInstaller>()                 // leaves an installer out
-    .Detect(typeof(Order).Assembly)           // adds an assembly, its commands and its installers
-    .Configure(context => context.Single<Clock, FakeClock>())
-    .UseContainer(new AutofacBridge());       // the default is MicrosoftBridge
+    .UseRoot(new CompositionRoot()
+        .Detect()                                                  // finds the installers
+        .Without<DemoInstaller>()                                  // leaves an installer out
+        .Configure(context => context.Single<Clock, FakeClock>())) // replaces a service
+    .UseContainer(new AutofacBridge());
 ```
 
-- `UseContainer` selects the container for all hosts. A service can ask for `Scope` to make a child scope.
+- A root of the app decides its own detection. AppHost adds only its services, the operations of the manifest and the defaults.
+- `Detect()` reads a referenced project only if it has an installer. For the commands of another project, add `Detect(typeof(Order).Assembly)`.
+- AppHost cannot use a container that the root selects. If only the root has one, the start stops with an error. `UseContainer` of the builder always wins.
+- A service can ask for `Scope` to make a child scope.
 
 ## Build
 

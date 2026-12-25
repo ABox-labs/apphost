@@ -103,18 +103,16 @@ public sealed class AppHostGenerator: IIncrementalGenerator
         {
             code.AppendLine($"        global::ABox.AppHost.AppBuilder.Register(new global::ABox.AppHost.HostOption({Literal(host.Name)}, () => new {host.Type}()));");
         }
-        List<string> detect = ProjectsWithInstallerList(compilation, buildValues.Projects)
-            .Select(name => $"root.Detect(global::System.Reflection.Assembly.Load({Literal(name)}));")
-            .ToList();
-        if(compose.Count + detect.Count > 0)
+        foreach(string project in ProjectsWithInstallerList(compilation, buildValues.Projects))
         {
-            code.AppendLine("        global::ABox.AppHost.AppBuilder.AddComposition(static root => {");
-            foreach(string line in detect)
-                code.AppendLine("            " + line);
-            code.AppendLine("            root.Configure(static context => {");
+            code.AppendLine($"        global::ABox.AppHost.AppBuilder.AddProject({Literal(project)});");
+        }
+        if(compose.Count > 0)
+        {
+            code.AppendLine("        global::ABox.AppHost.AppBuilder.AddOperations(static context => {");
             foreach(string line in compose)
-                code.AppendLine("                " + line);
-            code.AppendLine("            });").AppendLine("        });");
+                code.AppendLine("            " + line);
+            code.AppendLine("        });");
         }
         code.AppendLine("    }").AppendLine("}");
         output.AddSource("AppHostRegistration.g.cs", SourceText.From(code.ToString(), Encoding.UTF8));

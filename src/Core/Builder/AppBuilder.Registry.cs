@@ -1,4 +1,4 @@
-using ABox.Composition;
+using ABox.Composition.Installers;
 
 namespace ABox.AppHost;
 
@@ -6,21 +6,23 @@ public static class AppBuilder
 {
     public const string HostVariable = "APPHOST_HOST";
 
-    private static readonly List<HostOption> hosts = [];
-    private static readonly List<Action<CompositionRoot>> compositions = [];
+    public static IReadOnlyList<HostOption> Hosts => Registration.Hosts;
 
-    public static IReadOnlyList<HostOption> Hosts => hosts;
-
-    internal static IReadOnlyList<Action<CompositionRoot>> Compositions => compositions;
+    internal static HostRegistration Registration { get; } = new();
 
     public static void Register(params HostOption[] options)
     {
-        hosts.AddRange(options);
+        Registration.Hosts.AddRange(options);
     }
 
-    public static void AddComposition(Action<CompositionRoot> compose)
+    public static void AddProject(string assemblyName)
     {
-        compositions.Add(compose);
+        Registration.Projects.Add(assemblyName);
+    }
+
+    public static void AddOperations(Action<InstallContext> add)
+    {
+        Registration.Operations.Add(add);
     }
 
     public static AppBuilder<DefaultApp> Create(string[] args)

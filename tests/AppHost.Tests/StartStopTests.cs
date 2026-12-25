@@ -1,4 +1,6 @@
 using ABox.AppHost.Hosts;
+using ABox.Composition;
+using ABox.Composition.Installers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost.Tests;
@@ -21,7 +23,7 @@ public class StartStopTests
     public async Task OnStart_can_send()
     {
         StepApp made = new StepApp([]) { Sends = Operation.Of("app/ping") };
-        await using StepApp app = Builder(new LocalHost()).WithApp(() => made).Configure(context => context.AddOperation("app/ping", () => "pong")).Run();
+        await using StepApp app = Builder(new LocalHost(), context => context.AddOperation("app/ping", () => "pong")).WithApp(() => made).Run();
 
         Assert.That((await app.Sent!).Value, Is.EqualTo("pong"));
     }
@@ -50,13 +52,14 @@ public class StartStopTests
         TaskCompletionSource started = new TaskCompletionSource();
         StepApp app = AppBuilder<StepApp>.WithHost(new WebHost(), ["--urls", "http://127.0.0.1:0"])
             .WithApp(() => new StepApp(steps))
-            .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)))
-            .Configure(context => context.AddOperation("app/slow", async (Ending ending) =>
+            .UseRoot(Roots.Tests()
+                .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)))
+                .Configure(context => context.AddOperation("app/slow", async (Ending ending) =>
             {
                 started.SetResult();
                 await Task.Delay(300);
                 return ending.Ended;
-            }))
+            })))
             .Run();
 
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/slow"));
@@ -118,11 +121,14 @@ public class StartStopTests
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(2));
     }
 
-    private AppBuilder<StepApp> Builder(Host host)
+    private AppBuilder<StepApp> Builder(Host host, params Action<InstallContext>[] configure)
     {
-        return AppBuilder<StepApp>.WithHost(host)
-            .WithApp(() => new StepApp(steps))
-            .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)));
+        CompositionRoot root = Roots.Tests().Configure(context => context.Services.AddSingleton(_ => new Ending(steps)));
+        foreach(Action<InstallContext> step in configure)
+        {
+            root.Configure(step);
+        }
+        return AppBuilder<StepApp>.WithHost(host).WithApp(() => new StepApp(steps)).UseRoot(root);
     }
 
     private sealed class StepApp(List<string> steps): App

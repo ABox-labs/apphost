@@ -17,7 +17,7 @@ public class LifecycleTests
     public async Task RequestStop_in_an_operation_stops_the_app_with_its_code()
     {
         ProbeApp app = ProbeApp.On(new LocalHost())
-            .Configure(context => context.AddOperation("app/quit", (IApp control, int code) => control.RequestStop(code)))
+            .UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/quit", (IApp control, int code) => control.RequestStop(code))))
             .Run();
 
         IMessageResult result = await app.SendAsync(Operation.Of("app/quit", ("code", "3")));
@@ -30,7 +30,7 @@ public class LifecycleTests
     public async Task RequestStop_returns_before_the_end_of_the_app()
     {
         TaskCompletionSource gate = new TaskCompletionSource();
-        ProbeApp app = ProbeApp.On(new LocalHost()).Configure(context => context.AddOperation("app/wait", () => gate.Task)).Run();
+        ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/wait", () => gate.Task))).Run();
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/wait"));
 
         app.RequestStop(3);
@@ -56,7 +56,7 @@ public class LifecycleTests
     {
         ProbeApp? app = null;
         app = ProbeApp.On(new LocalHost())
-            .Configure(context => context.AddOperation("app/stop", () => app!.Stop(5)))
+            .UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/stop", () => app!.Stop(5))))
             .Run();
 
         IMessageResult result = await app.SendAsync(Operation.Of("app/stop")).WaitAsync(TimeSpan.FromSeconds(5));
@@ -70,12 +70,12 @@ public class LifecycleTests
     {
         TaskCompletionSource started = new TaskCompletionSource();
         ProbeApp app = ProbeApp.On(new LocalHost())
-            .Configure(context => context.AddOperation("app/slow", async () =>
+            .UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/slow", async () =>
             {
                 started.SetResult();
                 await Task.Delay(200);
                 return "done";
-            }))
+            })))
             .Run();
 
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/slow"));
