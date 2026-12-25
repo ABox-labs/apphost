@@ -113,7 +113,7 @@ The builder has two optional functions for the composition:
 
 | Function | Replaces | Default |
 |---|---|---|
-| `UseRoot(root)` | The composition root | A root that detects all installers |
+| `UseRoot(root)` | The composition root: a `CompositionRoot`, or a class that the app derives from it | A root that detects all installers |
 | `UseContainer(bridge)` | The container, on all hosts | `MicrosoftBridge` |
 
 ```csharp
@@ -128,7 +128,7 @@ return await new AppBuilder<ShopApp>()
 
 - A root of the app decides its own detection. AppHost adds only its services, the operations of the manifest and the defaults.
 - `Detect()` reads a referenced project only if it has an installer. For the commands of another project, add `Detect(typeof(Order).Assembly)`.
-- AppHost cannot use a container that the root selects. If only the root has one, the start stops with an error. `UseContainer` of the builder always wins.
+- A root has no container. Only `UseContainer` of the builder selects one.
 - A service can ask for `Scope` to make a child scope.
 
 ## Build
