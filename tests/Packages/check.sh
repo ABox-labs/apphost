@@ -132,7 +132,9 @@ runs "Hello and bye Cy" greet bye --name Cy
 app hosted WithSdk.csproj
 echo 'return await ABox.AppHost.AppBuilder.Create(args);' > hosted/Program.cs
 echo '{ "hostedApp": "../library", "hosts": ["Console"] }' > hosted/apphost.json
-dotnet build hosted -o hosted/out
+build=$(dotnet build hosted -o hosted/out) || fail "$build"
+# Two builds of one project write the same files at the same time, so the build fails at random.
+[ "$(grep -c "Part -> " <<< "$build")" = 1 ] || fail "The host project did not build Part one time: $build"
 output=$(dotnet hosted/out/App.dll leave --name Di)
 [[ "$output" == *"Bye Di"* ]] || fail "hosted app: $output"
 
