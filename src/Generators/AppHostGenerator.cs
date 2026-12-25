@@ -14,7 +14,7 @@ namespace ABox.AppHost.Generators;
 public sealed class AppHostGenerator: IIncrementalGenerator
 {
     private const string ManifestName = "apphost.json";
-    private const string HostBase = "ABox.AppHost.AppHost";
+    private const string HostBase = "ABox.AppHost.Host";
     private const string InstallerList = "ABox.Composition.Installers.Detection.InstallerReferencesAttribute";
 
     private const string ProviderResult = "System.Collections.Generic.IReadOnlyDictionary<string, System.Delegate>";
@@ -25,7 +25,7 @@ public sealed class AppHostGenerator: IIncrementalGenerator
     private static readonly DiagnosticDescriptor sameName = Rule("APPHOST005", "Two hosts have the same name",
         "Two host classes have the name '{0}': {1}. Rename one of them.");
     private static readonly DiagnosticDescriptor noConstructor = Rule("APPHOST006", "A host has no public constructor without required parameters",
-        "The host {0} needs a public constructor with no required parameter. Each public, concrete AppHost subclass is a host; it reads its command line in Configure(string[] args).");
+        "The host {0} needs a public constructor with no required parameter. Each public, concrete Host subclass is a host; it reads its command line in Configure(string[] args).");
     private static readonly DiagnosticDescriptor noHosts = Rule("APPHOST004", "No host",
         "{0} selects no host. Reference a host project or package, for example ABox.AppHost.Console.");
 

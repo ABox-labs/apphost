@@ -6,7 +6,7 @@ public sealed class ProbeApp: CalculatorApp
 {
     public IServiceProvider Provider => Services ?? throw new InvalidOperationException("The app does not run.");
 
-    public static AppBuilder<ProbeApp> On(AppHost host)
+    public static AppBuilder<ProbeApp> On(Host host)
     {
         return AppBuilder<ProbeApp>.WithHost(host);
     }

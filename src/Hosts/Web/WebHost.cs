@@ -6,7 +6,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace ABox.AppHost.Hosts;
 
-public class WebHost: AppHost
+public class WebHost: Host
 {
     private WebApplicationBuilder? builder;
     private WebApplication? web;

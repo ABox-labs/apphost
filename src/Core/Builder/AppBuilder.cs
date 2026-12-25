@@ -16,14 +16,14 @@ namespace ABox.AppHost;
 
 public sealed class AppBuilder<TApp> where TApp : App
 {
-    private readonly AppHost host;
+    private readonly Host host;
     private readonly CompositionRoot root = new();
     private ContainerBridge bridge = new MicrosoftBridge();
     private Func<TApp> create = Create;
     private TApp? app;
     private bool ran;
 
-    private AppBuilder(AppHost host, IReadOnlyList<Action<CompositionRoot>> compositions)
+    private AppBuilder(Host host, IReadOnlyList<Action<CompositionRoot>> compositions)
     {
         this.host = host;
         foreach(Action<CompositionRoot> compose in compositions)
@@ -33,7 +33,7 @@ public sealed class AppBuilder<TApp> where TApp : App
         root.Configure(context => app!.Compose(context));
     }
 
-    public static AppBuilder<TApp> WithHost(AppHost host, string[]? args = null)
+    public static AppBuilder<TApp> WithHost(Host host, string[]? args = null)
     {
         return WithHost(host, args, []);
     }
@@ -102,7 +102,7 @@ public sealed class AppBuilder<TApp> where TApp : App
         return app;
     }
 
-    private static AppBuilder<TApp> WithHost(AppHost host, string[]? args, IReadOnlyList<Action<CompositionRoot>> compositions)
+    private static AppBuilder<TApp> WithHost(Host host, string[]? args, IReadOnlyList<Action<CompositionRoot>> compositions)
     {
         ArgumentNullException.ThrowIfNull(host);
         host.Claim();

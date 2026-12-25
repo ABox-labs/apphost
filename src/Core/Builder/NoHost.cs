@@ -1,6 +1,6 @@
 namespace ABox.AppHost;
 
-internal sealed class NoHost(string error): AppHost
+internal sealed class NoHost(string error): Host
 {
     protected override void Configure(string[] args)
     {

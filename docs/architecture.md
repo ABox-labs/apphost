@@ -30,7 +30,7 @@ This document says how the projects reference each other, where code goes, and w
 
 ## API
 
-- The API is `AppBuilder`, `App` and `AppHost`. Do not add an entry type, and do not subclass the builder.
+- The API is `AppBuilder`, `App` and `Host`. Do not add an entry type, and do not subclass the builder.
 - Put each function that controls the app on `IApp`, not on the host.
 - Each default is a choice. Register it in `AppHostInstaller`, which installs before the app, so the app can replace it. A default that depends on the choices of the app goes in `AppBuilder.AddDefaults`.
 - A function that adds operations is an extension of `InstallContext`, so it is the same in an installer, `App.Compose` and `Configure`.
@@ -39,7 +39,7 @@ This document says how the projects reference each other, where code goes, and w
 ## Hosts
 
 - A host subclass has only its transport. It sends through `Channel`, and never calls a provider or the bus.
-- The generator finds each public, concrete subclass of `AppHost` in a referenced assembly. It writes `new T()`, so the class needs a public constructor with no required parameter.
+- The generator finds each public, concrete subclass of `Host` in a referenced assembly. It writes `new T()`, so the class needs a public constructor with no required parameter.
 - `Channel` and `Services` work from `Start` on. The app calls `Stop` only after `Start`.
 - `LocalHost` is in the core, so the generator never selects it.
 - Only a host of a process listens to Ctrl+C and SIGTERM, with `HostLoop` or `StopSignals`. The base host does not, because an app can run inside another process.

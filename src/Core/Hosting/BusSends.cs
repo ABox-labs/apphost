@@ -14,7 +14,7 @@ internal static class BusSends
         }
         catch(Exception e) when(e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            scope.GetService<ILoggerFactory>()?.CreateLogger<AppHost>().LogError(e, "{Message} failed.", message.GetType().Name);
+            scope.GetService<ILoggerFactory>()?.CreateLogger<Host>().LogError(e, "{Message} failed.", message.GetType().Name);
             return (Result<Unit>)Errors.Of(Errors.Failed, e.Message);
         }
     }
