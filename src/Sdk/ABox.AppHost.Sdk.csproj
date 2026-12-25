@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Remove="**" />
     <None Include="Sdk/*" Pack="true" PackagePath="Sdk" />
+    <None Include="../Hosts/**/*.apphost.targets" Pack="true" PackagePath="Sdk/Hosts" />
   </ItemGroup>
 
   <!-- Writes what the SDK must know: its version, and the hosts of this repository (each folder of src/Hosts). -->

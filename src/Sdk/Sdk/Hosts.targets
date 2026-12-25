@@ -1,18 +1,10 @@
 <Project>
-  <!--
-    Gives the items AppHostTarget: the hosts to put in the artifact, from the "hosts" list of apphost.json.
-    A publish can override the list: -p:AppHostTargets=Console
-    MSBuild reads the list at evaluation, because restore must see the references. It has no JSON reader for that,
-    so a regular expression reads this one list. The source generator reads the full manifest.
+  <Import Project="HostList.targets" />
+  <!-- The app selects its own SDK, so AppHostProjectSdk of these files has no effect here. -->
+  <Import Project="$(_AppHostBuildFiles)" Condition="'$(_AppHostBuildFiles)' != ''" />
 
-    "hostedApp" is the folder of the app, from the folder of the manifest. Its project becomes a reference.
-  -->
+  <!-- "hostedApp" is the folder of the app, from the folder of the manifest. Its project becomes a reference. -->
   <PropertyGroup>
-    <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
-    <_AppHostJson Condition="Exists('$(AppHostManifest)')">$([System.IO.File]::ReadAllText('$(AppHostManifest)'))</_AppHostJson>
-    <_AppHostList>$(AppHostTargets)</_AppHostList>
-    <_AppHostList Condition="'$(_AppHostList)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_AppHostJson)', '(?s)"hosts"\s*:\s*\[([^\]]*)\]').Groups[1].Value)</_AppHostList>
-    <_AppHostList>$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostList)', '[\s"]', '').Replace(',', ';'))))</_AppHostList>
     <_AppHostHostedFolder>$([System.Text.RegularExpressions.Regex]::Match('$(_AppHostJson)', '"hostedApp"\s*:\s*"([^"]*)"').Groups[1].Value)</_AppHostHostedFolder>
     <AppHostHostedApp Condition="'$(_AppHostHostedFolder)' != ''">$([System.IO.Path]::GetFullPath('$([System.IO.Path]::Combine('$([System.IO.Path]::GetDirectoryName('$(AppHostManifest)'))', '$(_AppHostHostedFolder)'))'))</AppHostHostedApp>
   </PropertyGroup>
@@ -33,7 +25,4 @@
     <Error Condition="'$(_AppHostHostedCount)' != '1'" Code="APPHOST011"
            Text="The folder &quot;hostedApp&quot; of $(AppHostManifest) must have one project. $(AppHostHostedApp) has $(_AppHostHostedCount)." />
   </Target>
-  <ItemGroup>
-    <AppHostTarget Include="$(_AppHostList)" />
-  </ItemGroup>
 </Project>

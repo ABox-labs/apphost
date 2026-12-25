@@ -67,6 +67,28 @@ APPHOST_HOST=console dotnet run --project Calculator -- calc add --a 2 --b 3
 
 The app uses `net10.0`. To change it, set `AppHostWrapperFramework`. If the library has several target frameworks, add `--framework` to `dotnet run`.
 
+### SDK and build files of the app
+
+The wrapper gives the app the SDK that its hosts need, for example `Microsoft.NET.Sdk.Web` for `Web`. The library or a package can also add a build file to the app. `Host` limits the file to an app that has this host:
+
+```xml
+<ItemGroup>
+  <AppHostBuildFile Include="Assets.targets" Host="Web" />
+</ItemGroup>
+```
+
+An app with interactive Blazor views needs such a file. If not, `/_framework/blazor.web.js` gives 404:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+  </PropertyGroup>
+</Project>
+```
+
+If you write the app project yourself, select its SDK and set its properties there. [Architecture](docs/architecture.md#build-file-of-a-host) shows the build file of a host.
+
 ## Run in code
 
 A shell or a test holds the app in code, with no transport:

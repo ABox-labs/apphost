@@ -1,0 +1,4 @@
+{
+  "hosts": ["Console", "Web"],
+  "discovery": { "methods": { "greet": "Views.Greeter" } }
+}

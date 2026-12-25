@@ -6,6 +6,7 @@
   <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)/apphost.json')">
     <OutputType>Exe</OutputType>
     <_AppHostSource>$(MSBuildThisFileDirectory)../src/</_AppHostSource>
+    <AppHostHostsFolder>$(_AppHostSource)Hosts/</AppHostHostsFolder>
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)../src/Sdk/Sdk/Hosts.targets" Condition="'$(_AppHostSource)' != ''" />
   <Import Project="$(MSBuildThisFileDirectory)../src/Core/build/ABox.AppHost.targets" Condition="'$(_AppHostSource)' != ''" />

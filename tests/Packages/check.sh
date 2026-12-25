@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Packs AppHost into artifacts/feed, then builds small apps that use only these packages, and runs them.
-# The apps: with the SDK, with the SDK and central package versions, without the SDK, the wrapper of a library, and a host project.
+# The apps: with the SDK, with the SDK and central package versions, without the SDK, the wrapper of a library,
+# a host project, a library with Blazor views, and a library with a host that is not from AppHost.
 # Usage: tests/Packages/check.sh [version]
 set -euo pipefail
 
@@ -137,5 +138,61 @@ build=$(dotnet build hosted -o hosted/out) || fail "$build"
 [ "$(grep -c "Part -> " <<< "$build")" = 1 ] || fail "The host project did not build Part one time: $build"
 output=$(dotnet hosted/out/App.dll leave --name Di)
 [[ "$output" == *"Bye Di"* ]] || fail "hosted app: $output"
+
+# A library with Blazor views. The app gets the SDK of the web host, and Assets.targets of the library.
+cp -r "$root/tests/Packages/Views" views
+dotnet build views/Views.csproj
+[ "$(head -1 views/obj/host/Views.Host.csproj)" = '<Project Sdk="Microsoft.NET.Sdk.Web">' ] || fail "The app of the views does not have the web SDK."
+output=$(APPHOST_HOST=console dotnet run --no-build --project views/Views.csproj -- greet hello --name Eve)
+[ "$output" = "Hello Eve" ] || fail "views, console: $output"
+
+# Starts the views on the web with the command $@, and checks the script of Blazor and one operation.
+serves() {
+  local url="http://127.0.0.1:5217" script="" answer=""
+  APPHOST_HOST=web "$@" --urls "$url" > views.log 2>&1 &
+  local server=$!
+  for _ in $(seq 60); do
+    if curl -s -o /dev/null "$url"; then break; fi
+    sleep 0.5
+  done
+  script=$(curl -s -o /dev/null -w '%{http_code}' "$url/_framework/blazor.web.js") || true
+  answer=$(curl -s -H 'Content-Type: application/json' -d '{"name":"Eve"}' "$url/api/greet/hello") || true
+  kill "$server"
+  wait "$server" || true
+  [ "$script" = 200 ] || fail "views, blazor.web.js: $script $(cat views.log)"
+  [ "$answer" = '"Hello Eve"' ] || fail "views, api: $answer $(cat views.log)"
+}
+
+ASPNETCORE_ENVIRONMENT=Development serves dotnet views/obj/host/bin/Debug/net10.0/Views.Host.dll
+dotnet publish views/obj/host/Views.Host.csproj -o views-published
+cd views-published
+serves dotnet Views.Host.dll
+cd ..
+
+# A host that is not from AppHost, first as a project, then as a package. Its build file writes the text that it shows.
+cp -r "$root/tests/Packages/Kiosk" kiosk
+export AppHostVersion="$version"
+
+# Makes the library $1 with the reference $2 to the host, and runs it.
+kiosk() {
+  cp -r "$root/tests/Packages/Library" "$1"
+  sed -i "s|<PackageReference|$2<PackageReference|" "$1/Lib.csproj"
+  sed -i 's/"hosts".*/"hosts": ["kiosk"],/' "$1/apphost.json"
+  dotnet build "$1/Lib.csproj"
+  local output
+  output=$(dotnet run --no-build --project "$1/Lib.csproj")
+  [ "$output" = "Open" ] || fail "$1: $output"
+  grep -q 'Sdk="Microsoft.NET.Sdk.Worker"' "$1/obj/host/Lib.Host.csproj" || fail "$1: the app does not have the SDK of its host."
+}
+
+kiosk kiosk-project '<ProjectReference Include="../kiosk/Kiosk.csproj" />'
+sed -i 's/\["kiosk"\]/["Kiosk", "Web"]/' kiosk-project/apphost.json
+if output=$(dotnet build kiosk-project/Lib.csproj); then fail "Two hosts with different SDKs gave no error."; fi
+[[ "$output" == *APPHOST012* ]] || fail "$output"
+
+dotnet pack kiosk/Kiosk.csproj -o kiosk-feed -p:Version="$version"
+dotnet nuget add source "$work/kiosk-feed" --name kiosk --configfile nuget.config
+sed -i 's|<packageSourceMapping>|&<packageSource key="kiosk"><package pattern="Kiosk" /></packageSource>|' nuget.config
+kiosk kiosk-package "<PackageReference Include=\"Kiosk\" Version=\"$version\" />"
 
 echo "The packages work."

@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <AppHostProjectSdk>Microsoft.NET.Sdk.Worker</AppHostProjectSdk>
+    <KioskSign>Open</KioskSign>
+  </PropertyGroup>
+  <Target Name="WriteKioskSign" AfterTargets="CopyFilesToOutputDirectory">
+    <WriteLinesToFile File="$(OutDir)kiosk.txt" Lines="$(KioskSign)" Overwrite="true" />
+  </Target>
+</Project>

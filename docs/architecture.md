@@ -21,6 +21,7 @@ This document says how the projects reference each other, where code goes, and w
 | `src/Generators/` | The source generator, in the package `ABox.AppHost` |
 | `src/Sdk/` | The MSBuild SDK, package `ABox.AppHost.Sdk`. The samples use its `Hosts.targets` |
 | `src/Wrapper/` | The MSBuild SDK of a library, package `ABox.AppHost.Wrapper`: it writes the wrapper app |
+| `src/Hosts/<Name>/<Name>.apphost.targets` | The build file of the host. It is optional |
 | `samples/Calculator/` | One library (`Core/`) and three apps |
 | `samples/Cases/` | One small sample for each discovery |
 | `tests/` | The tests: see [testing.md](testing.md) |
@@ -45,6 +46,34 @@ This document says how the projects reference each other, where code goes, and w
 - `LocalHost` is in the core, so the generator never selects it.
 - Only a host of a process listens to Ctrl+C and SIGTERM, with `HostLoop` or `StopSignals`. The base host does not, because an app can run inside another process.
 - The body of a web request can be empty without a `Content-Length`, because it can be chunked. Read the body to know.
+
+## Build file of a host
+
+A host can have one build file, `<Name>.apphost.targets`, in the folder of its project. An app that has the host imports it. The file can have three things:
+
+- `AppHostProjectSdk`: the SDK that the app needs. The wrapper writes it into the app.
+- Properties. The restore also reads them.
+- Targets: build steps of the app.
+
+```xml
+<Project>
+  <PropertyGroup>
+    <AppHostProjectSdk>Microsoft.NET.Sdk.Web</AppHostProjectSdk>
+  </PropertyGroup>
+</Project>
+```
+
+| Host | How the wrapper finds the file |
+|---|---|
+| A host of AppHost | The packages of the SDK and the wrapper contain the file |
+| A host in a project | The library references the project, directly or not. If the library has several target frameworks, only a direct reference works |
+| A host in a package | The package has the file in `buildTransitive/`. Its `<PackageId>.targets` there adds the item `AppHostBuildFile`, with the metadata `Host` |
+
+- `tests/Packages/Kiosk/` is a host in a project, and also in a package.
+- The build file comes after the targets of the SDK. A property that the SDK reads earlier has no effect.
+- Two hosts that need different SDKs give the error `APPHOST012`.
+- An app project that you write selects its own SDK. `ABox.AppHost.Sdk` imports the files of the hosts of AppHost. Import the file of another host with `<Import>`, because MSBuild cannot import from its references.
+- Put a property that only some apps need in a build file of the library, not of the host. `RequiresAspNetWebAssets` is an example: only Blazor needs it, and it adds a package to the restore.
 
 ## Operations
 

@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <AppHostProjectSdk>Microsoft.NET.Sdk.Web</AppHostProjectSdk>
+  </PropertyGroup>
+</Project>
