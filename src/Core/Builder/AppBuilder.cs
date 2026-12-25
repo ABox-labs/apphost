@@ -62,10 +62,6 @@ public sealed class AppBuilder<TApp> where TApp : App
         app.Claim();
         IServiceCollection services = started.NewServices();
         AppInstallation installation = new AppInstallation(root ?? DefaultRoot(manifests), context => AddApp(context, started, manifests));
-        if(root is not null && bridge is null)
-        {
-            installation.RejectContainer();
-        }
         installation.InstallTo(services);
         IServiceProvider provider = started.NewProvider(services, installed => AppContainer.Build(installed, bridge ?? new MicrosoftBridge()));
         app.Start(started, provider);

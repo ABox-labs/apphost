@@ -2,7 +2,6 @@ using ABox.AppHost.Hosts;
 using ABox.Composition;
 using ABox.Composition.Autofac;
 using ABox.Composition.Installers;
-using ABox.Composition.Microsoft;
 using ABox.Composition.Scopes;
 using ABox.Messages;
 using Autofac.Extensions.DependencyInjection;
@@ -66,24 +65,24 @@ public class CompositionTests
     }
 
     [Test]
-    public void A_root_with_its_own_container_stops_the_start()
+    public async Task The_app_can_write_its_own_root_class()
     {
-        AppBuilder<ProbeApp> builder = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().UseContainer(new MicrosoftBridge()));
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(new ProbeRoot()).Create();
 
-        InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() => builder.Create());
-
-        Assert.That(error!.Message, Does.Contain("UseContainer of the AppBuilder"));
+        Assert.That(app.Provider.GetRequiredService<Origin>().Name, Is.EqualTo("root class"));
     }
 
     [Test]
-    public async Task The_container_of_the_builder_replaces_the_container_of_the_root()
+    public async Task An_own_root_and_an_own_container_work_together([Values] bool web)
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .UseRoot(Roots.Calculator().UseContainer(new MicrosoftBridge()))
+        Host host = web ? new WebHost() : new LocalHost();
+        await using ProbeApp app = ProbeApp.On(host)
             .UseContainer(new AutofacBridge())
-            .Create();
+            .UseRoot(new ProbeRoot())
+            .Create(web ? ["--urls", "http://127.0.0.1:0"] : []);
 
         Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());
+        Assert.That(app.Provider.GetRequiredService<Origin>().Name, Is.EqualTo("root class"));
     }
 
     [Test]
@@ -124,6 +123,15 @@ public class CompositionTests
     }
 
     public sealed record Origin(string Name);
+
+    private sealed class ProbeRoot: CompositionRoot
+    {
+        public ProbeRoot()
+        {
+            Detect(typeof(ProbeRoot).Assembly);
+            Configure(context => context.Single(new Origin("root class")));
+        }
+    }
 
     public sealed class OriginInstaller: Installer
     {
