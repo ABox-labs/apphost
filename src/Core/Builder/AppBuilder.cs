@@ -54,14 +54,14 @@ public sealed class AppBuilder<TApp> where TApp : App
         {
             throw new InvalidOperationException($"This AppBuilder already ran {typeof(TApp).Name}. Make a new AppBuilder for the next run.");
         }
-        HostRegistration registration = host is null ? AppBuilder.Registration : new HostRegistration();
-        Host started = host ?? HostOption.HostOf(registration.Hosts, Environment.GetEnvironmentVariable(AppBuilder.HostVariable));
+        IReadOnlyList<AppManifest> manifests = AppBuilder.ManifestsOf(typeof(TApp));
+        Host started = host ?? HostOption.HostOf([.. manifests.SelectMany(manifest => manifest.Hosts).DistinctBy(option => option.Name)], Environment.GetEnvironmentVariable(AppBuilder.HostVariable));
         started.Claim();
         started.UseArgs(args);
         app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
         app.Claim();
         IServiceCollection services = started.NewServices();
-        AppInstallation installation = new AppInstallation(root ?? DefaultRoot(registration), context => AddApp(context, started, registration));
+        AppInstallation installation = new AppInstallation(root ?? DefaultRoot(manifests), context => AddApp(context, started, manifests));
         if(root is not null && bridge is null)
         {
             installation.RejectContainer();
@@ -72,25 +72,25 @@ public sealed class AppBuilder<TApp> where TApp : App
         return app;
     }
 
-    private static CompositionRoot DefaultRoot(HostRegistration registration)
+    private static CompositionRoot DefaultRoot(IReadOnlyList<AppManifest> manifests)
     {
         CompositionRoot detecting = new CompositionRoot().Detect(typeof(TApp).Assembly);
         if(Assembly.GetEntryAssembly() is { } entry && entry.IsDefined(typeof(InstallerReferencesAttribute)))
         {
             detecting.Detect(entry);
         }
-        foreach(string project in registration.Projects)
+        foreach(string project in manifests.SelectMany(manifest => manifest.Projects))
         {
             detecting.Detect(Assembly.Load(project));
         }
         return detecting;
     }
 
-    private void AddApp(InstallContext context, Host started, HostRegistration registration)
+    private void AddApp(InstallContext context, Host started, IReadOnlyList<AppManifest> manifests)
     {
-        foreach(Action<InstallContext> add in registration.Operations)
+        foreach(AppManifest manifest in manifests)
         {
-            add(context);
+            manifest.AddOperations(context);
         }
         AddDefaults(context, started);
     }

@@ -38,22 +38,38 @@ public class SelectionTests
     [TestCase("console", 0)]
     public async Task Run_selects_the_host_by_the_variable(string name, int exitCode)
     {
+        Assert.That(await Selected(name), Is.EqualTo(exitCode));
+    }
+
+    [Test]
+    public async Task The_build_registers_the_hosts_of_the_manifest()
+    {
+        TextWriter before = Console.Error;
+        StringWriter error = new StringWriter();
+        Console.SetError(error);
+        try
+        {
+            await Selected("nope");
+        }
+        finally
+        {
+            Console.SetError(before);
+        }
+
+        Assert.That(error.ToString(), Does.Contain("Console").And.Contain("Pipe").And.Contain("Web").And.Contain("Mcp"));
+    }
+
+    private static async Task<int> Selected(string name)
+    {
         string? before = Environment.GetEnvironmentVariable(AppBuilder.HostVariable);
         Environment.SetEnvironmentVariable(AppBuilder.HostVariable, name);
         try
         {
-            Assert.That(await new AppBuilder<CalculatorApp>().Run("calc", "add", "--a", "2", "--b", "3"), Is.EqualTo(exitCode));
+            return await new AppBuilder<CalculatorApp>().Run("calc", "add", "--a", "2", "--b", "3");
         }
         finally
         {
             Environment.SetEnvironmentVariable(AppBuilder.HostVariable, before);
         }
-    }
-
-    [Test]
-    public void The_build_registers_the_hosts_of_the_manifest()
-    {
-        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(typeof(CalculatorApp).Module.ModuleHandle);
-        Assert.That(AppBuilder.Hosts.Select(host => host.Name), Is.EquivalentTo(new[] { "Console", "Pipe", "Web", "Mcp" }));
     }
 }

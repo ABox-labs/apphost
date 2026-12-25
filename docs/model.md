@@ -44,8 +44,8 @@ return await AppBuilder.Run(args);                                          // n
 ShopApp app = new AppBuilder<ShopApp>().UseHost(new LocalHost()).Run();     // your App class and your host
 ```
 
-- Without `UseHost`, `Run` selects the host of the artifact with `APPHOST_HOST`, and adds the operations of the manifest.
-- With `UseHost`, the app does not use the manifest. The code selects the host and adds the operations.
+- Without `UseHost`, `APPHOST_HOST` selects one of the hosts of the manifest. `UseHost` replaces only the host: the operations of the manifest stay.
+- An app uses the manifest of the assembly of its `App` class and of the entry assembly. Two apps in one process do not share a manifest.
 - `await` on the app gives the exit code.
 
 ## App

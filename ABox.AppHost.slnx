@@ -28,5 +28,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AppHost.Tests/AppHost.Tests.csproj" />
+    <Project Path="tests/Apps/First/First.csproj" />
+    <Project Path="tests/Apps/Second/Second.csproj" />
   </Folder>
 </Solution>

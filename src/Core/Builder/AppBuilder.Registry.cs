@@ -1,4 +1,6 @@
-using ABox.Composition.Installers;
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace ABox.AppHost;
 
@@ -6,27 +8,30 @@ public static class AppBuilder
 {
     public const string HostVariable = "APPHOST_HOST";
 
-    public static IReadOnlyList<HostOption> Hosts => Registration.Hosts;
+    private static readonly ConcurrentDictionary<Assembly, AppManifest> manifests = new();
 
-    internal static HostRegistration Registration { get; } = new();
-
-    public static void Register(params HostOption[] options)
+    public static void Register(AppManifest manifest)
     {
-        Registration.Hosts.AddRange(options);
-    }
-
-    public static void AddProject(string assemblyName)
-    {
-        Registration.Projects.Add(assemblyName);
-    }
-
-    public static void AddOperations(Action<InstallContext> add)
-    {
-        Registration.Operations.Add(add);
+        ArgumentNullException.ThrowIfNull(manifest);
+        manifests[manifest.App] = manifest;
     }
 
     public static DefaultApp Run(params string[] args)
     {
         return new AppBuilder<DefaultApp>().Run(args);
+    }
+
+    internal static IReadOnlyList<AppManifest> ManifestsOf(Type app)
+    {
+        List<AppManifest> found = [];
+        foreach(Assembly assembly in new[] { app.Assembly, Assembly.GetEntryAssembly() }.OfType<Assembly>().Distinct())
+        {
+            RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+            if(manifests.TryGetValue(assembly, out AppManifest? manifest))
+            {
+                found.Add(manifest);
+            }
+        }
+        return found;
     }
 }

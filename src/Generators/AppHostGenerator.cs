@@ -99,21 +99,24 @@ public sealed class AppHostGenerator: IIncrementalGenerator
             .AppendLine("file static class AppHostRegistration {")
             .AppendLine("    [global::System.Runtime.CompilerServices.ModuleInitializer]")
             .AppendLine("    internal static void Register() {");
+        code.AppendLine("        global::ABox.AppHost.AppBuilder.Register(new global::ABox.AppHost.AppManifest(typeof(AppHostRegistration).Assembly) {")
+            .AppendLine("            Hosts = new global::ABox.AppHost.HostOption[] {");
         foreach(FoundHost host in hosts)
         {
-            code.AppendLine($"        global::ABox.AppHost.AppBuilder.Register(new global::ABox.AppHost.HostOption({Literal(host.Name)}, () => new {host.Type}()));");
+            code.AppendLine($"                new global::ABox.AppHost.HostOption({Literal(host.Name)}, () => new {host.Type}()),");
         }
+        code.AppendLine("            },")
+            .AppendLine("            Projects = new string[] {");
         foreach(string project in ProjectsWithInstallerList(compilation, buildValues.Projects))
         {
-            code.AppendLine($"        global::ABox.AppHost.AppBuilder.AddProject({Literal(project)});");
+            code.AppendLine($"                {Literal(project)},");
         }
-        if(compose.Count > 0)
-        {
-            code.AppendLine("        global::ABox.AppHost.AppBuilder.AddOperations(static context => {");
-            foreach(string line in compose)
-                code.AppendLine("            " + line);
-            code.AppendLine("        });");
-        }
+        code.AppendLine("            },")
+            .AppendLine("            AddOperations = static context => {");
+        foreach(string line in compose)
+            code.AppendLine("                " + line);
+        code.AppendLine("            },")
+            .AppendLine("        });");
         code.AppendLine("    }").AppendLine("}");
         output.AddSource("AppHostRegistration.g.cs", SourceText.From(code.ToString(), Encoding.UTF8));
     }

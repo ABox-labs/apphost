@@ -1,0 +1,4 @@
+{
+  "hosts": ["Console"],
+  "discovery": { "methods": { "first": "First.Greeter" } }
+}
