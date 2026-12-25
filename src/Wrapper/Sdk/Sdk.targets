@@ -1,14 +1,17 @@
 <Project>
   <!-- Written at the pack. -->
   <Import Project="Version.props" />
+  <!-- The same file as in ABox.AppHost.Sdk. The pack copies it. -->
+  <Import Project="HostList.targets" />
 
   <!--
     After the build of a library with an apphost.json, this file writes an app project in obj/host/ and builds it.
     The app references the library and uses ABox.AppHost.Sdk. The library itself gets no reference.
     The library can set AppHostWrapperFramework, the target framework of the app.
+    The library or a package can add an item AppHostBuildFile: a file that the app imports. Its metadata Host
+    limits the file to an app with that host.
   -->
   <PropertyGroup>
-    <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
     <AppHostWrapperFramework Condition="'$(AppHostWrapperFramework)' == ''">net10.0</AppHostWrapperFramework>
     <AppHostWrap Condition="'$(AppHostWrap)' == '' and Exists('$(AppHostManifest)')">true</AppHostWrap>
     <_AppHostWrapperFolder>$([System.IO.Path]::GetFullPath('$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'host'))'))/</_AppHostWrapperFolder>
@@ -26,6 +29,14 @@
   </ItemGroup>
 
   <!--
+    The manifest is for the app. A library that references a host of its own also references ABox.AppHost,
+    and its source generator reads each manifest that it gets.
+  -->
+  <ItemGroup>
+    <AdditionalFiles Remove="$(AppHostManifest)" />
+  </ItemGroup>
+
+  <!--
     AppHostWrap is only for this library. The app also references the projects that the library references, without the property.
     If they get it from here, MSBuild builds each one two times at the same time, and the two builds write the same files.
   -->
@@ -33,12 +44,43 @@
     <ProjectReference Update="@(ProjectReference)" GlobalPropertiesToRemove="%(ProjectReference.GlobalPropertiesToRemove);AppHostWrap" />
   </ItemGroup>
 
+  <!--
+    Selects the build files of the app: those of its hosts, and those that the library or a package adds.
+    A package cannot select the SDK of a project, and a build file does not pass through a project reference.
+    So the wrapper writes the SDK and the imports into the app. ABox.AppHost.Sdk imports the files of the hosts of AppHost.
+  -->
+  <Target Name="ResolveAppHostBuildFiles">
+    <!-- ReferencePath also has the indirect projects. A build for several target frameworks has only the direct ones. -->
+    <ItemGroup>
+      <_AppHostReference Include="@(ProjectReference->'%(FullPath)');@(ReferencePath->'%(MSBuildSourceProjectFile)')" />
+      <_AppHostReferenceFolder Include="@(_AppHostReference->'%(RootDir)%(Directory)'->Distinct())" />
+      <_AppHostReferenceFile Include="%(_AppHostReferenceFolder.Identity)*.apphost.targets" />
+      <AppHostBuildFile Include="@(_AppHostReferenceFile->'%(FullPath)')" Host="$([System.String]::Copy('%(Filename)').Replace('.apphost', ''))" />
+      <!-- Without a list, the app has each host that the library references. -->
+      <AppHostBuildFile Remove="@(AppHostBuildFile)"
+                        Condition="'%(AppHostBuildFile.Host)' != '' and '$(_AppHostList)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(AppHostBuildFile.Host)', '$(_AppHostListPattern)'))" />
+      <_AppHostImport Include="@(AppHostBuildFile->'%(FullPath)'->Distinct())" />
+      <_AppHostSdkFile Include="@(_AppHostImport);$(_AppHostBuildFiles)" />
+    </ItemGroup>
+    <XmlPeek XmlInputPath="%(_AppHostSdkFile.FullPath)" Query="/Project/PropertyGroup/AppHostProjectSdk/text()" Condition="'@(_AppHostSdkFile)' != ''">
+      <Output TaskParameter="Result" ItemName="_AppHostSdkName" />
+    </XmlPeek>
+    <PropertyGroup>
+      <_AppHostSdkNames>@(_AppHostSdkName->Distinct())</_AppHostSdkNames>
+      <_AppHostWrapperSdk>$(_AppHostSdkNames)</_AppHostWrapperSdk>
+      <_AppHostWrapperSdk Condition="'$(_AppHostWrapperSdk)' == ''">Microsoft.NET.Sdk</_AppHostWrapperSdk>
+      <_AppHostWrapperImports>@(_AppHostImport->'  &lt;Import Project="%(Identity)" /&gt;', '%0A')</_AppHostWrapperImports>
+    </PropertyGroup>
+    <Error Condition="$(_AppHostSdkNames.Contains(';'))" Code="APPHOST012"
+           Text="The build files of the app need different SDKs: $(_AppHostSdkNames). Remove a host from $(AppHostManifest)." />
+  </Target>
+
   <!-- A library with several target frameworks builds each one, then the wrapper one time. -->
-  <Target Name="BuildAppHostWrapper" AfterTargets="Build"
+  <Target Name="BuildAppHostWrapper" AfterTargets="Build" DependsOnTargets="ResolveAppHostBuildFiles"
           Condition="'$(AppHostWrap)' == 'true' and ('$(TargetFrameworks)' == '' or '$(IsCrossTargetingBuild)' == 'true')">
     <PropertyGroup>
       <!-- AppHostWrap=false: a build of the wrapper alone builds the library, and must not start a second wrapper build. -->
-      <_AppHostWrapperText><![CDATA[<Project Sdk="Microsoft.NET.Sdk">
+      <_AppHostWrapperText><![CDATA[<Project Sdk="$(_AppHostWrapperSdk)">
   <!-- <auto-generated/> Written by ABox.AppHost.Wrapper at the build of $(MSBuildProjectFile). -->
   <Sdk Name="ABox.AppHost.Sdk" Version="$(AppHostVersion)" />
   <PropertyGroup>
@@ -47,7 +89,10 @@
     <!-- The default items skip the artifacts folder, and this file can be in it. -->
     <EnableDefaultItems>false</EnableDefaultItems>
     <AppHostManifest>$(AppHostManifest)</AppHostManifest>
+    <!-- An SDK can set the working folder to the folder of the app. The user is in another folder. -->
+    <EnableDefaultRunWorkingDirectory>false</EnableDefaultRunWorkingDirectory>
   </PropertyGroup>
+$(_AppHostWrapperImports)
   <ItemGroup>
     <Compile Include="Program.cs" />
     <ProjectReference Include="$(MSBuildProjectFullPath)" AdditionalProperties="AppHostWrap=false" />

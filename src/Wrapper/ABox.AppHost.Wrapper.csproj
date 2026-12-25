@@ -10,6 +10,8 @@
   <ItemGroup>
     <Compile Remove="**" />
     <None Include="Sdk/*" Pack="true" PackagePath="Sdk" />
+    <None Include="../Sdk/Sdk/HostList.targets" Pack="true" PackagePath="Sdk" />
+    <None Include="../Hosts/**/*.apphost.targets" Pack="true" PackagePath="Sdk/Hosts" />
   </ItemGroup>
 
   <!-- Writes the version of the SDK that the wrapper uses: all packages have the same version. -->

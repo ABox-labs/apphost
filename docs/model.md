@@ -135,6 +135,7 @@ return await new AppBuilder<ShopApp>()
 
 - The package `ABox.AppHost.Sdk` is an MSBuild SDK. It adds the packages of the hosts in the manifest. A normal package cannot do this, because restore ignores references that a package adds.
 - The package `ABox.AppHost.Wrapper` is an MSBuild SDK for a library. The build of the library makes an app that references the library and uses `ABox.AppHost.Sdk`. The library gets no reference.
+- A host can have a build file: the SDK, the properties and the build steps that its app needs. [Architecture](architecture.md#build-file-of-a-host) gives its form.
 - The source generator finds the hosts and writes the registration and the composition as typed code. Nothing reads the manifest at run time.
 - An app without the SDK can reference the host packages itself. The generator is the same.
 

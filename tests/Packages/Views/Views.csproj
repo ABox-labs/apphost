@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- A library with Blazor views. The wrapper gives its app the SDK of the web host and the file Assets.targets. -->
+  <Sdk Name="ABox.AppHost.Wrapper" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <AppHostBuildFile Include="Assets.targets" Host="Web" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ABox.Messages" Version="0.1.0-preview.12" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project>
+  <!-- NuGet imports this file. It tells the wrapper of a library about the build file. -->
+  <ItemGroup>
+    <AppHostBuildFile Include="$(MSBuildThisFileDirectory)Kiosk.apphost.targets" Host="Kiosk" />
+  </ItemGroup>
+</Project>
