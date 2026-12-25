@@ -147,7 +147,7 @@ var inner = services.BuildServiceProvider();
 // Program.cs
 return await new AppBuilder<DefaultApp>()
     .UseRoot(new CompositionRoot().Configure(context => context.AddGateway(inner)))
-    .Run(args);
+    .Create(args);
 ```
 
 ```text
@@ -160,7 +160,7 @@ host → Operation → operation channel → gateway → serializer and bus of t
 - The AppHost bus never gets these commands. It gets only the other operations, for example an exposed method.
 - Two commands with the same key in one container stop the start.
 - The app owns its container: AppHost does not dispose it.
-- The app container must have the type scan, the serializer and the bus. If not, `Run` stops with an error that names the missing service.
+- The app container must have the type scan, the serializer and the bus. If not, `Create` stops with an error that names the missing service.
 
 ## Non-goals
 

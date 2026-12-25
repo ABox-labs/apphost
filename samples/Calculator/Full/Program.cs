@@ -1,4 +1,4 @@
 using ABox.AppHost;
 using Calculator.Full;
 
-return await new AppBuilder<CalculatorApp>().Run(args);
+return await new AppBuilder<CalculatorApp>().Create(args);

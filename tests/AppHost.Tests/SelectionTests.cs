@@ -36,7 +36,7 @@ public class SelectionTests
 
     [TestCase("nope", 2)]
     [TestCase("console", 0)]
-    public async Task Run_selects_the_host_by_the_variable(string name, int exitCode)
+    public async Task Create_selects_the_host_by_the_variable(string name, int exitCode)
     {
         Assert.That(await Selected(name), Is.EqualTo(exitCode));
     }
@@ -65,7 +65,7 @@ public class SelectionTests
         Environment.SetEnvironmentVariable(AppBuilder.HostVariable, name);
         try
         {
-            return await new AppBuilder<CalculatorApp>().Run("calc", "add", "--a", "2", "--b", "3");
+            return await new AppBuilder<CalculatorApp>().Create("calc", "add", "--a", "2", "--b", "3");
         }
         finally
         {

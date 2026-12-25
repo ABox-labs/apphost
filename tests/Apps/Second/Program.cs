@@ -1,4 +1,4 @@
 using ABox.AppHost;
 using Second;
 
-return await new AppBuilder<SecondApp>().Run(args);
+return await new AppBuilder<SecondApp>().Create(args);

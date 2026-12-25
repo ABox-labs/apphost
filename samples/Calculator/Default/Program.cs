@@ -1,3 +1,3 @@
 using ABox.AppHost;
 
-return await AppBuilder.Run(args);
+return await AppBuilder.Create(args);

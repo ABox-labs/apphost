@@ -15,7 +15,7 @@ code inside the app ── IApp (send, request a stop)
 
 | Concept | Meaning |
 |---|---|
-| `AppBuilder<TApp>` | Composes one app and runs it one time |
+| `AppBuilder<TApp>` | Composes one app, creates it and starts it |
 | `App`, `IApp` | The one handle of an app: lifecycle, container and send |
 | `Host` | One transport: makes an `Operation` from the input, and the output from the result |
 | Operation channel | An `IOperationChannel`: finds the operation, makes its message and sends it to the bus |
@@ -34,14 +34,14 @@ code inside the app ── IApp (send, request a stop)
 
 AppHost sends each operation through the bus of `ABox.Messages`. The [core vocabulary](https://github.com/ABox-labs/core/blob/main/docs/vocabulary.md) defines the message, the handler, the bus, the installer and the bridge.
 
-## Run
+## Create an app
 
-`Run(args)` starts the app and returns it. It is the only start call, and it is the last call.
+`Create(args)` makes the app, starts it and returns it. It is the last call of the builder. The app already runs, so it has no start function.
 
 ```csharp
-return await AppBuilder.Run(args);                                          // no options
+return await AppBuilder.Create(args);                                          // no options
 
-ShopApp app = new AppBuilder<ShopApp>().UseHost(new LocalHost()).Run();     // your App class and your host
+ShopApp app = new AppBuilder<ShopApp>().UseHost(new LocalHost()).Create();     // your App class and your host
 ```
 
 - Without `UseHost`, `APPHOST_HOST` selects one of the hosts of the manifest. `UseHost` replaces only the host: the operations of the manifest stay.
@@ -121,7 +121,7 @@ return await new AppBuilder<ShopApp>()
         .Without<DemoInstaller>()                                  // leaves an installer out
         .Configure(context => context.Single<Clock, FakeClock>())) // replaces a service
     .UseContainer(new AutofacBridge())
-    .Run(args);
+    .Create(args);
 ```
 
 - A root of the app decides its own detection. AppHost adds only its services, the operations of the manifest and the defaults.

@@ -1,7 +1,7 @@
 using ABox.AppHost;
 using ABox.Composition.Installers;
 
-return await AppBuilder.Run(args);
+return await AppBuilder.Create(args);
 
 internal sealed class GreetingsInstaller: Installer
 {

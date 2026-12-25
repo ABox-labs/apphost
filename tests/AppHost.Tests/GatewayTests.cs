@@ -20,7 +20,7 @@ public class GatewayTests
         using ServiceProvider inner = EncapsulatedApp();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         Result<Pong> typed = await app.SendAsync(new Ping("ann"));
         IMessageResult byName = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
@@ -38,7 +38,7 @@ public class GatewayTests
 
         int exit = await new AppBuilder<DefaultApp>().UseHost(new ConsoleHost(output, new StringWriter()))
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run(["ping", "--name", "bo"]).Completion.WaitAsync(wait);
+            .Create(["ping", "--name", "bo"]).Completion.WaitAsync(wait);
 
         Assert.That(exit, Is.EqualTo(0));
         Assert.That(output.ToString(), Does.Contain("pong bo"));
@@ -50,7 +50,7 @@ public class GatewayTests
         using ServiceProvider inner = EncapsulatedApp();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         IMessageResult result = await app.SendAsync(Operation.Of("nope"));
 
@@ -68,7 +68,7 @@ public class GatewayTests
             .UseRoot(Roots.Calculator()
                 .Configure(context => context.Services.AddSingleton(seen))
                 .Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         IMessageResult sum = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
         IMessageResult pong = await app.SendAsync(Operation.Of("ping", ("name", "ann")));
@@ -85,7 +85,7 @@ public class GatewayTests
         using ServiceProvider inner = EncapsulatedApp();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         Result<Pong> result = await app.SendAsync(new Ping("boom"));
 
@@ -99,7 +99,7 @@ public class GatewayTests
         WebHost host = new WebHost();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(host)
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run(["--urls", "http://127.0.0.1:0"]);
+            .Create(["--urls", "http://127.0.0.1:0"]);
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         HttpResponseMessage pong = await http.GetAsync("/api/ping?name=bo");
@@ -114,7 +114,7 @@ public class GatewayTests
         using ServiceProvider empty = new ServiceCollection().BuildServiceProvider();
 
         InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() =>
-            new AppBuilder<DefaultApp>().UseHost(new LocalHost()).UseRoot(Roots.Tests().Configure(context => context.AddGateway(empty))).Run());
+            new AppBuilder<DefaultApp>().UseHost(new LocalHost()).UseRoot(Roots.Tests().Configure(context => context.AddGateway(empty))).Create());
 
         Assert.That(error!.Message, Does.Contain("ISerializer"));
     }

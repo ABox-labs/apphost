@@ -14,22 +14,22 @@ public class ValueTests
     [TestCaseSource(nameof(jsonLikeTexts))]
     public async Task Each_host_keeps_a_text_that_looks_like_JSON(string text)
     {
-        await using(DefaultApp app = Echo(new LocalHost()).Run())
+        await using(DefaultApp app = Echo(new LocalHost()).Create())
         {
             Assert.That((await app.SendAsync(Operation.Of("x/echo", ("text", text)))).Value, Is.EqualTo(text), "local");
         }
 
         StringWriter console = new StringWriter();
-        await Echo(new ConsoleHost(console)).Run("x", "echo", "--text", text).Completion.WaitAsync(wait);
+        await Echo(new ConsoleHost(console)).Create("x", "echo", "--text", text).Completion.WaitAsync(wait);
         Assert.That(console.ToString(), Is.EqualTo(text + Environment.NewLine), "console");
 
         StringWriter pipe = new StringWriter();
         string line = JsonSerializer.Serialize(new { operation = "x/echo", values = new { text } });
-        await Echo(new PipeHost(new StringReader(line), pipe)).Run().Completion.WaitAsync(wait);
+        await Echo(new PipeHost(new StringReader(line), pipe)).Create().Completion.WaitAsync(wait);
         Assert.That(JsonDocument.Parse(pipe.ToString()).RootElement.GetProperty("value").GetString(), Is.EqualTo(text), "pipe");
 
         WebHost host = new WebHost();
-        await using DefaultApp web = Echo(host).Run("--urls", "http://127.0.0.1:0");
+        await using DefaultApp web = Echo(host).Create("--urls", "http://127.0.0.1:0");
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
         HttpResponseMessage body = await http.PostAsJsonAsync("/api/x/echo", new { text });
         HttpResponseMessage query = await http.PostAsync($"/api/x/echo?text={Uri.EscapeDataString(text)}", null);
@@ -43,7 +43,7 @@ public class ValueTests
     public async Task The_command_line_reads_a_list_from_JSON_text(string numbers, int code, string sum)
     {
         StringWriter output = new StringWriter();
-        DefaultApp app = Echo(new ConsoleHost(output, new StringWriter())).Run("x", "sum", "--numbers", numbers);
+        DefaultApp app = Echo(new ConsoleHost(output, new StringWriter())).Create("x", "sum", "--numbers", numbers);
 
         Assert.That(await app.Completion.WaitAsync(wait), Is.EqualTo(code));
         Assert.That(output.ToString().Trim(), Is.EqualTo(sum));
@@ -54,7 +54,7 @@ public class ValueTests
     public async Task The_pipe_gives_an_error_for_values_of_a_wrong_type(string line)
     {
         StringWriter output = new StringWriter();
-        await Echo(new PipeHost(new StringReader(line), output)).Run().Completion.WaitAsync(wait);
+        await Echo(new PipeHost(new StringReader(line), output)).Create().Completion.WaitAsync(wait);
 
         JsonElement error = JsonDocument.Parse(output.ToString()).RootElement.GetProperty("error");
         Assert.That(error.GetProperty("code").GetString(), Is.EqualTo(Errors.NotValid));
@@ -65,7 +65,7 @@ public class ValueTests
     {
         StringWriter output = new StringWriter();
         string line = """{"operation":"x/echo","values":{"text":"a","TEXT":"b"}}""";
-        await Echo(new PipeHost(new StringReader(line), output)).Run().Completion.WaitAsync(wait);
+        await Echo(new PipeHost(new StringReader(line), output)).Create().Completion.WaitAsync(wait);
 
         Assert.That(JsonDocument.Parse(output.ToString()).RootElement.GetProperty("value").GetString(), Is.EqualTo("b"));
     }
@@ -81,7 +81,7 @@ public class ValueTests
     {
         WebHost host = new WebHost();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(host)
-            .UseRoot(Roots.Tests().Configure(context => context.AddOperation("x/default", (string text = "none") => text))).Run(["--urls", "http://127.0.0.1:0"]);
+            .UseRoot(Roots.Tests().Configure(context => context.AddOperation("x/default", (string text = "none") => text))).Create(["--urls", "http://127.0.0.1:0"]);
         using TcpClient client = new TcpClient();
         await client.ConnectAsync("127.0.0.1", new Uri(host.Urls[0]).Port);
         string request = $"POST /api/x/default HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{header}\r\n{body}";

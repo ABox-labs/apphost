@@ -19,9 +19,9 @@ public sealed class AppBuilder<TApp> where TApp : App
     private Host? host;
     private CompositionRoot? root;
     private ContainerBridge? bridge;
-    private Func<TApp> create = Create;
+    private Func<TApp> newApp = NewApp;
     private TApp? app;
-    private bool ran;
+    private bool created;
 
     public AppBuilder<TApp> UseHost(Host replacement)
     {
@@ -43,22 +43,22 @@ public sealed class AppBuilder<TApp> where TApp : App
 
     public AppBuilder<TApp> WithApp(Func<TApp> factory)
     {
-        create = factory ?? throw new ArgumentNullException(nameof(factory));
+        newApp = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public TApp Run(params string[] args)
+    public TApp Create(params string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        if(Interlocked.Exchange(ref ran, true))
+        if(Interlocked.Exchange(ref created, true))
         {
-            throw new InvalidOperationException($"This AppBuilder already ran {typeof(TApp).Name}. Make a new AppBuilder for the next run.");
+            throw new InvalidOperationException($"This AppBuilder already created {typeof(TApp).Name}. Make a new AppBuilder for the next app.");
         }
         IReadOnlyList<AppManifest> manifests = AppBuilder.ManifestsOf(typeof(TApp));
         Host started = host ?? HostOption.HostOf([.. manifests.SelectMany(manifest => manifest.Hosts).DistinctBy(option => option.Name)], Environment.GetEnvironmentVariable(AppBuilder.HostVariable));
         started.Claim();
         started.UseArgs(args);
-        app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
+        app = newApp() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
         app.Claim();
         IServiceCollection services = started.NewServices();
         AppInstallation installation = new AppInstallation(root ?? DefaultRoot(manifests), context => AddApp(context, started, manifests));
@@ -110,7 +110,7 @@ public sealed class AppBuilder<TApp> where TApp : App
         }
     }
 
-    private static TApp Create()
+    private static TApp NewApp()
     {
         ConstructorInfo? constructor = typeof(TApp).IsAbstract ? null : typeof(TApp).GetConstructor(
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);

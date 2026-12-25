@@ -16,9 +16,9 @@ public static class AppBuilder
         manifests[manifest.App] = manifest;
     }
 
-    public static DefaultApp Run(params string[] args)
+    public static DefaultApp Create(params string[] args)
     {
-        return new AppBuilder<DefaultApp>().Run(args);
+        return new AppBuilder<DefaultApp>().Create(args);
     }
 
     internal static IReadOnlyList<AppManifest> ManifestsOf(Type app)

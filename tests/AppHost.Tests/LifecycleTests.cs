@@ -5,7 +5,7 @@ public class LifecycleTests
     [Test]
     public async Task Stop_gives_the_exit_code_to_Completion()
     {
-        ProbeApp app = ProbeApp.On(new LocalHost()).Run();
+        ProbeApp app = ProbeApp.On(new LocalHost()).Create();
 
         app.Stop(4);
 
@@ -18,7 +18,7 @@ public class LifecycleTests
     {
         ProbeApp app = ProbeApp.On(new LocalHost())
             .UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/quit", (IApp control, int code) => control.RequestStop(code))))
-            .Run();
+            .Create();
 
         IMessageResult result = await app.SendAsync(Operation.Of("app/quit", ("code", "3")));
 
@@ -30,7 +30,7 @@ public class LifecycleTests
     public async Task RequestStop_returns_before_the_end_of_the_app()
     {
         TaskCompletionSource gate = new TaskCompletionSource();
-        ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/wait", () => gate.Task))).Run();
+        ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/wait", () => gate.Task))).Create();
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/wait"));
 
         app.RequestStop(3);
@@ -46,7 +46,7 @@ public class LifecycleTests
     [Test]
     public async Task IApp_in_the_container_is_the_app()
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).Run();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).Create();
 
         Assert.That(app.Provider.GetService(typeof(IApp)), Is.SameAs(app));
     }
@@ -57,7 +57,7 @@ public class LifecycleTests
         ProbeApp? app = null;
         app = ProbeApp.On(new LocalHost())
             .UseRoot(Roots.Calculator().Configure(context => context.AddOperation("app/stop", () => app!.Stop(5))))
-            .Run();
+            .Create();
 
         IMessageResult result = await app.SendAsync(Operation.Of("app/stop")).WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -76,7 +76,7 @@ public class LifecycleTests
                 await Task.Delay(200);
                 return "done";
             })))
-            .Run();
+            .Create();
 
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/slow"));
         await started.Task;
@@ -90,15 +90,15 @@ public class LifecycleTests
     public void A_host_is_for_one_app()
     {
         LocalHost host = new LocalHost();
-        ProbeApp.On(host).Run().Stop();
+        ProbeApp.On(host).Create().Stop();
 
-        Assert.Throws<InvalidOperationException>(() => ProbeApp.On(host).Run());
+        Assert.Throws<InvalidOperationException>(() => ProbeApp.On(host).Create());
     }
 
     [Test]
-    public async Task A_stop_request_in_OnStart_runs_after_Run()
+    public async Task A_stop_request_in_OnStart_runs_after_Create()
     {
-        StopsAtStart app = new AppBuilder<StopsAtStart>().UseHost(new LocalHost()).Run();
+        StopsAtStart app = new AppBuilder<StopsAtStart>().UseHost(new LocalHost()).Create();
 
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(7));
     }
@@ -107,7 +107,7 @@ public class LifecycleTests
     public async Task A_stop_posts_to_the_app_thread_when_the_app_has_one()
     {
         SingleThread thread = new SingleThread();
-        ProbeApp app = await thread.Run(() => ProbeApp.On(new LocalHost()).Run());
+        ProbeApp app = await thread.Run(() => ProbeApp.On(new LocalHost()).Create());
 
         int code = await Task.Run(() =>
         {

@@ -8,8 +8,8 @@ public class ManifestTests
     [Test]
     public async Task Two_apps_in_one_process_get_only_their_own_operations()
     {
-        await using FirstApp first = new AppBuilder<FirstApp>().UseHost(new LocalHost()).Run();
-        await using SecondApp second = new AppBuilder<SecondApp>().UseHost(new LocalHost()).Run();
+        await using FirstApp first = new AppBuilder<FirstApp>().UseHost(new LocalHost()).Create();
+        await using SecondApp second = new AppBuilder<SecondApp>().UseHost(new LocalHost()).Create();
 
         Assert.That((await Hello(first, "first")).Value, Is.EqualTo("First says hello to bo"));
         Assert.That((await Hello(first, "second")).Error?.Code, Is.EqualTo(Errors.NotFound));
@@ -23,7 +23,7 @@ public class ManifestTests
         await using FirstApp app = new AppBuilder<FirstApp>()
             .UseHost(new LocalHost())
             .UseRoot(new Composition.CompositionRoot())
-            .Run();
+            .Create();
 
         Assert.That((await Hello(app, "first")).Value, Is.EqualTo("First says hello to bo"));
     }
@@ -31,8 +31,8 @@ public class ManifestTests
     [Test]
     public async Task An_app_of_another_assembly_gets_no_operations_of_a_manifest()
     {
-        await using FirstApp first = new AppBuilder<FirstApp>().UseHost(new LocalHost()).Run();
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).Run();
+        await using FirstApp first = new AppBuilder<FirstApp>().UseHost(new LocalHost()).Create();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).Create();
 
         Assert.That((await Hello(app, "first")).Error?.Code, Is.EqualTo(Errors.NotFound));
     }

@@ -28,7 +28,7 @@ An app is one project: a project file, a manifest and one line of code. The SDK 
 ```csharp
 using ABox.AppHost;
 
-return await AppBuilder.Run(args);
+return await AppBuilder.Create(args);
 ```
 
 Each public method of the type is an operation. The same artifact runs on each host of the manifest:
@@ -72,7 +72,7 @@ The app uses `net10.0`. To change it, set `AppHostWrapperFramework`. If the libr
 A shell or a test holds the app in code, with no transport:
 
 ```csharp
-var app = new AppBuilder<CalculatorApp>().UseHost(new LocalHost()).Run();
+var app = new AppBuilder<CalculatorApp>().UseHost(new LocalHost()).Create();
 var sum = await app.SendAsync(Operation.Of("calc/add", ("a", 2), ("b", 3)));
 app.Stop();
 ```
