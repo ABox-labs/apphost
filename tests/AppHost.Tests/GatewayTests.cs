@@ -4,7 +4,7 @@ using ABox.AppHost.Hosts;
 using ABox.Messages;
 using ABox.Messages.Behaviours.Hooks;
 using ABox.Serialization;
-using ABox.TypeScan;
+using ABox.Types.Scan;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost.Tests;

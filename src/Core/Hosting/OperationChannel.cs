@@ -1,10 +1,8 @@
-using ABox.Messages.Bus.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
 
-internal sealed class OperationChannel(
-    OperationCatalog catalog, IServiceScopeFactory scopes, SetupDiagnostics diagnostics, IEnumerable<Gateway> gateways): IOperationChannel
+internal sealed class OperationChannel(OperationCatalog catalog, IServiceScopeFactory scopes): IOperationChannel
 {
     private readonly AsyncLocal<bool> insideSend = new();
     private readonly CountdownEvent pending = new(1);
@@ -19,15 +17,6 @@ internal sealed class OperationChannel(
     {
         Result<OperationEntry> found = catalog.Find(name);
         return found.Error is { } error ? error : found.Value.Info;
-    }
-
-    public void CheckStart()
-    {
-        diagnostics.Check();
-        foreach(Gateway gateway in gateways)
-        {
-            gateway.CheckStart();
-        }
     }
 
     public void Close(TimeSpan limit)

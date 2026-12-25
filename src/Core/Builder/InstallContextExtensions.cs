@@ -45,9 +45,7 @@ public static class InstallContextExtensions
 
     public static void AddGateway(this InstallContext context, IServiceProvider app)
     {
-        Gateway gateway = new Gateway(app);
-        context.Single(gateway);
-        context.Single<IOperationProvider>(gateway);
+        context.Single<IOperationProvider>(new Gateway(app));
     }
 
     public static void WithoutMessageIntegration(this InstallContext context)
