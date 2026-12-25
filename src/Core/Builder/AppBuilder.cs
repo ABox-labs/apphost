@@ -16,35 +16,17 @@ namespace ABox.AppHost;
 
 public sealed class AppBuilder<TApp> where TApp : App
 {
-    private readonly Host host;
-    private readonly HostRegistration registration;
+    private Host? host;
     private CompositionRoot? root;
     private ContainerBridge? bridge;
-    private Func<TApp> create = Create;
+    private Func<TApp> newApp = NewApp;
     private TApp? app;
-    private bool ran;
+    private bool created;
 
-    private AppBuilder(Host host, HostRegistration registration)
+    public AppBuilder<TApp> UseHost(Host replacement)
     {
-        this.host = host;
-        this.registration = registration;
-    }
-
-    public static AppBuilder<TApp> WithHost(Host host, string[]? args = null)
-    {
-        return WithHost(host, args, new HostRegistration());
-    }
-
-    public static AppBuilder<TApp> Create(string[] args)
-    {
-        return Create(args, Environment.GetEnvironmentVariable(AppBuilder.HostVariable), AppBuilder.Hosts);
-    }
-
-    public static AppBuilder<TApp> Create(string[] args, string? hostName, IReadOnlyList<HostOption> hosts)
-    {
-        ArgumentNullException.ThrowIfNull(args);
-        HostOption? selected = HostOption.Select(hosts, hostName, out string? error);
-        return WithHost(selected is null ? new NoHost(error) : selected.Create(), args, AppBuilder.Registration);
+        host = replacement ?? throw new ArgumentNullException(nameof(replacement));
+        return this;
     }
 
     public AppBuilder<TApp> UseRoot(CompositionRoot replacement)
@@ -61,64 +43,61 @@ public sealed class AppBuilder<TApp> where TApp : App
 
     public AppBuilder<TApp> WithApp(Func<TApp> factory)
     {
-        create = factory ?? throw new ArgumentNullException(nameof(factory));
+        newApp = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public TApp Run()
+    public TApp Create(params string[] args)
     {
-        if(Interlocked.Exchange(ref ran, true))
+        ArgumentNullException.ThrowIfNull(args);
+        if(Interlocked.Exchange(ref created, true))
         {
-            throw new InvalidOperationException($"This AppBuilder already ran {typeof(TApp).Name}. Make a new AppBuilder for the next run.");
+            throw new InvalidOperationException($"This AppBuilder already created {typeof(TApp).Name}. Make a new AppBuilder for the next app.");
         }
-        app = create() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
+        IReadOnlyList<AppManifest> manifests = AppBuilder.ManifestsOf(typeof(TApp));
+        Host started = host ?? HostOption.HostOf([.. manifests.SelectMany(manifest => manifest.Hosts).DistinctBy(option => option.Name)], Environment.GetEnvironmentVariable(AppBuilder.HostVariable));
+        started.Claim();
+        started.UseArgs(args);
+        app = newApp() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
         app.Claim();
-        IServiceCollection services = host.NewServices();
-        AppInstallation installation = new AppInstallation(root ?? DefaultRoot(), AddApp);
+        IServiceCollection services = started.NewServices();
+        AppInstallation installation = new AppInstallation(root ?? DefaultRoot(manifests), context => AddApp(context, started, manifests));
         if(root is not null && bridge is null)
         {
             installation.RejectContainer();
         }
         installation.InstallTo(services);
-        IServiceProvider provider = host.NewProvider(services, installed => AppContainer.Build(installed, bridge ?? new MicrosoftBridge()));
-        app.Start(host, provider);
+        IServiceProvider provider = started.NewProvider(services, installed => AppContainer.Build(installed, bridge ?? new MicrosoftBridge()));
+        app.Start(started, provider);
         return app;
     }
 
-    private static AppBuilder<TApp> WithHost(Host host, string[]? args, HostRegistration registration)
-    {
-        ArgumentNullException.ThrowIfNull(host);
-        host.Claim();
-        host.UseArgs(args ?? []);
-        return new AppBuilder<TApp>(host, registration);
-    }
-
-    private CompositionRoot DefaultRoot()
+    private static CompositionRoot DefaultRoot(IReadOnlyList<AppManifest> manifests)
     {
         CompositionRoot detecting = new CompositionRoot().Detect(typeof(TApp).Assembly);
         if(Assembly.GetEntryAssembly() is { } entry && entry.IsDefined(typeof(InstallerReferencesAttribute)))
         {
             detecting.Detect(entry);
         }
-        foreach(string project in registration.Projects)
+        foreach(string project in manifests.SelectMany(manifest => manifest.Projects))
         {
             detecting.Detect(Assembly.Load(project));
         }
         return detecting;
     }
 
-    private void AddApp(InstallContext context)
+    private void AddApp(InstallContext context, Host started, IReadOnlyList<AppManifest> manifests)
     {
-        foreach(Action<InstallContext> add in registration.Operations)
+        foreach(AppManifest manifest in manifests)
         {
-            add(context);
+            manifest.AddOperations(context);
         }
-        AddDefaults(context);
+        AddDefaults(context, started);
     }
 
-    private void AddDefaults(InstallContext context)
+    private void AddDefaults(InstallContext context, Host started)
     {
-        context.Services.TryAddSingleton(host.ReadArguments());
+        context.Services.TryAddSingleton(started.ReadArguments());
         context.Single<IApp>(app!);
         if(!context.Services.Any(d => d.ServiceType == typeof(NoMessages)))
         {
@@ -131,7 +110,7 @@ public sealed class AppBuilder<TApp> where TApp : App
         }
     }
 
-    private static TApp Create()
+    private static TApp NewApp()
     {
         ConstructorInfo? constructor = typeof(TApp).IsAbstract ? null : typeof(TApp).GetConstructor(
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);

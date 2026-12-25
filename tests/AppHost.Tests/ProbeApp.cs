@@ -8,6 +8,6 @@ public sealed class ProbeApp: CalculatorApp
 
     public static AppBuilder<ProbeApp> On(Host host)
     {
-        return AppBuilder<ProbeApp>.WithHost(host);
+        return new AppBuilder<ProbeApp>().UseHost(host);
     }
 }

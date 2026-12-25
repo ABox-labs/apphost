@@ -16,7 +16,7 @@ public class CompositionTests
     [Test]
     public async Task The_installer_of_the_app_is_detected()
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).Run();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).Create();
 
         Assert.That(app.Provider.GetRequiredService<Origin>().Name, Is.EqualTo("installer"));
     }
@@ -24,7 +24,7 @@ public class CompositionTests
     [Test]
     public async Task The_root_of_the_builder_replaces_the_default_root()
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Without<OriginInstaller>()).Run();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Without<OriginInstaller>()).Create();
 
         Assert.That(app.Provider.GetService<Origin>(), Is.Null);
     }
@@ -34,7 +34,7 @@ public class CompositionTests
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseRoot(Roots.Calculator().Configure(context => context.Single(new Origin("root"))))
-            .Run();
+            .Create();
 
         Assert.That(app.Provider.GetRequiredService<Origin>().Name, Is.EqualTo("root"));
     }
@@ -44,7 +44,7 @@ public class CompositionTests
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseRoot(new CompositionRoot().Configure(context => context.AddOperation("app/one", () => 1)))
-            .Run();
+            .Create();
 
         IMessageResult one = await app.SendAsync(Operation.Of("app/one"));
         IMessageResult ping = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
@@ -58,8 +58,8 @@ public class CompositionTests
     public async Task Two_apps_can_use_one_root()
     {
         CompositionRoot root = Roots.Calculator();
-        await using ProbeApp first = ProbeApp.On(new LocalHost()).UseRoot(root).Run();
-        await using ProbeApp second = ProbeApp.On(new LocalHost()).UseRoot(root).Run();
+        await using ProbeApp first = ProbeApp.On(new LocalHost()).UseRoot(root).Create();
+        await using ProbeApp second = ProbeApp.On(new LocalHost()).UseRoot(root).Create();
 
         Assert.That(first.Provider.GetServices<IApp>(), Is.EqualTo(new[] { first }));
         Assert.That(second.Provider.GetServices<IApp>(), Is.EqualTo(new[] { second }));
@@ -70,7 +70,7 @@ public class CompositionTests
     {
         AppBuilder<ProbeApp> builder = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().UseContainer(new MicrosoftBridge()));
 
-        InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() => builder.Run());
+        InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() => builder.Create());
 
         Assert.That(error!.Message, Does.Contain("UseContainer of the AppBuilder"));
     }
@@ -81,7 +81,7 @@ public class CompositionTests
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseRoot(Roots.Calculator().UseContainer(new MicrosoftBridge()))
             .UseContainer(new AutofacBridge())
-            .Run();
+            .Create();
 
         Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());
     }
@@ -91,7 +91,7 @@ public class CompositionTests
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseRoot(Roots.Calculator().Detect(typeof(PingPong.Features.Rally.Slices.Ping.Ping).Assembly))
-            .Run();
+            .Create();
 
         IMessageResult library = await app.SendAsync(Operation.Of("rally/ping", ("player", "ann")));
         IMessageResult own = await app.SendAsync(new Ping("bo"));
@@ -105,7 +105,7 @@ public class CompositionTests
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseRoot(Roots.Calculator().Configure(context => context.Services.WithoutDefaultPipeline().AddPipeline(new(typeof(ICommand)))))
-            .Run();
+            .Create();
 
         IMessageResult sum = await app.SendAsync(Operation.Of("calc/add", ("a", 1), ("b", 2)));
 
@@ -116,7 +116,7 @@ public class CompositionTests
     public async Task Each_host_gives_the_child_scopes_of_the_composition([Values] bool web)
     {
         Host host = web ? new WebHost() : new LocalHost();
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(host, web ? ["--urls", "http://127.0.0.1:0"] : []).Run();
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(host).Create(web ? ["--urls", "http://127.0.0.1:0"] : []);
 
         using OwnedScope child = app.Provider.GetRequiredService<Scope>().CreateChild();
 

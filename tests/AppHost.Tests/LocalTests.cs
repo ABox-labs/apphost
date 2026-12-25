@@ -7,7 +7,7 @@ public class LocalTests
     [SetUp]
     public void Start()
     {
-        app = AppBuilder<ProbeApp>.WithHost(new LocalHost()).Run();
+        app = new AppBuilder<ProbeApp>().UseHost(new LocalHost()).Create();
     }
 
     [TearDown]

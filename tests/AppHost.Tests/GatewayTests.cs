@@ -18,9 +18,9 @@ public class GatewayTests
     public async Task Local_sends_reach_the_bus_and_the_stages_of_the_app()
     {
         using ServiceProvider inner = EncapsulatedApp();
-        await using DefaultApp app = AppBuilder<DefaultApp>.WithHost(new LocalHost())
+        await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         Result<Pong> typed = await app.SendAsync(new Ping("ann"));
         IMessageResult byName = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
@@ -36,9 +36,9 @@ public class GatewayTests
         using ServiceProvider inner = EncapsulatedApp();
         StringWriter output = new StringWriter();
 
-        int exit = await AppBuilder<DefaultApp>.WithHost(new ConsoleHost(output, new StringWriter()), ["ping", "--name", "bo"])
+        int exit = await new AppBuilder<DefaultApp>().UseHost(new ConsoleHost(output, new StringWriter()))
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run().Completion.WaitAsync(wait);
+            .Create(["ping", "--name", "bo"]).Completion.WaitAsync(wait);
 
         Assert.That(exit, Is.EqualTo(0));
         Assert.That(output.ToString(), Does.Contain("pong bo"));
@@ -48,9 +48,9 @@ public class GatewayTests
     public async Task Each_command_has_one_owner()
     {
         using ServiceProvider inner = EncapsulatedApp();
-        await using DefaultApp app = AppBuilder<DefaultApp>.WithHost(new LocalHost())
+        await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         IMessageResult result = await app.SendAsync(Operation.Of("nope"));
 
@@ -68,7 +68,7 @@ public class GatewayTests
             .UseRoot(Roots.Calculator()
                 .Configure(context => context.Services.AddSingleton(seen))
                 .Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         IMessageResult sum = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
         IMessageResult pong = await app.SendAsync(Operation.Of("ping", ("name", "ann")));
@@ -83,9 +83,9 @@ public class GatewayTests
     public async Task A_handler_of_the_app_that_throws_gives_failed()
     {
         using ServiceProvider inner = EncapsulatedApp();
-        await using DefaultApp app = AppBuilder<DefaultApp>.WithHost(new LocalHost())
+        await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create();
 
         Result<Pong> result = await app.SendAsync(new Ping("boom"));
 
@@ -97,9 +97,9 @@ public class GatewayTests
     {
         using ServiceProvider inner = EncapsulatedApp();
         WebHost host = new WebHost();
-        await using DefaultApp app = AppBuilder<DefaultApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"])
+        await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(host)
             .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
-            .Run();
+            .Create(["--urls", "http://127.0.0.1:0"]);
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         HttpResponseMessage pong = await http.GetAsync("/api/ping?name=bo");
@@ -114,7 +114,7 @@ public class GatewayTests
         using ServiceProvider empty = new ServiceCollection().BuildServiceProvider();
 
         InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() =>
-            AppBuilder<DefaultApp>.WithHost(new LocalHost()).UseRoot(Roots.Tests().Configure(context => context.AddGateway(empty))).Run());
+            new AppBuilder<DefaultApp>().UseHost(new LocalHost()).UseRoot(Roots.Tests().Configure(context => context.AddGateway(empty))).Create());
 
         Assert.That(error!.Message, Does.Contain("ISerializer"));
     }

@@ -15,7 +15,7 @@ public class SwapTests
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseContainer(new AutofacBridge())
-            .Run();
+            .Create();
 
         IMessageResult result = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "1")));
 
@@ -28,7 +28,7 @@ public class SwapTests
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseContainer(new AutofacBridge(container => container.RegisterInstance(new Counter { Value = 7 })))
-            .Run();
+            .Create();
 
         Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());
         Assert.That(app.Provider.GetRequiredService<Counter>().Value, Is.EqualTo(7));
@@ -38,9 +38,9 @@ public class SwapTests
     public async Task The_web_host_uses_the_container_of_the_builder()
     {
         WebHost host = new WebHost();
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"])
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(host)
             .UseContainer(new AutofacBridge())
-            .Run();
+            .Create(["--urls", "http://127.0.0.1:0"]);
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         Assert.That(app.Provider, Is.TypeOf<AutofacServiceProvider>());
@@ -55,7 +55,7 @@ public class SwapTests
             .UseRoot(Roots.Calculator()
                 .Configure(context => context.Services.AddScoped<Counter>())
                 .Configure(context => context.AddOperation("count/next", (Counter counter) => ++counter.Value)))
-            .Run();
+            .Create();
         using IServiceScope scope = app.Provider.CreateScope();
 
         await host.SendIn(scope.ServiceProvider, Operation.Of("count/next"));
@@ -69,7 +69,7 @@ public class SwapTests
     [Test]
     public async Task The_app_can_remove_the_default_provider()
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Configure(context => context.WithoutMessageIntegration())).Run();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Configure(context => context.WithoutMessageIntegration())).Create();
 
         IMessageResult ping = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
         IMessageResult typed = await app.SendAsync((object)new Ping("bo"));
@@ -88,7 +88,7 @@ public class SwapTests
             .UseRoot(Roots.Calculator().Configure(context => context.Services
                 .AddSingleton(new NoNegative(on: true))
                 .AddSingleton(after)))
-            .Run();
+            .Create();
 
         IMessageResult rejected = await app.SendAsync(Operation.Of("calc/add", ("a", "-1"), ("b", "1")));
         IMessageResult passed = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "1")));

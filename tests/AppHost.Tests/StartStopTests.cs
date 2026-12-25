@@ -13,7 +13,7 @@ public class StartStopTests
     [Test]
     public void OnStart_runs_before_the_transport_opens_and_OnStop_before_it_closes()
     {
-        StepApp app = Builder(new StepHost(steps)).Run();
+        StepApp app = Builder(new StepHost(steps)).Create();
         app.Stop();
 
         Assert.That(steps, Is.EqualTo(["OnStart", "open", "OnStop", "close", "dispose"]));
@@ -23,7 +23,7 @@ public class StartStopTests
     public async Task OnStart_can_send()
     {
         StepApp made = new StepApp([]) { Sends = Operation.Of("app/ping") };
-        await using StepApp app = Builder(new LocalHost(), context => context.AddOperation("app/ping", () => "pong")).WithApp(() => made).Run();
+        await using StepApp app = Builder(new LocalHost(), context => context.AddOperation("app/ping", () => "pong")).WithApp(() => made).Create();
 
         Assert.That((await app.Sent!).Value, Is.EqualTo("pong"));
     }
@@ -33,7 +33,7 @@ public class StartStopTests
     {
         AppBuilder<StepApp> builder = Builder(new StepHost(steps, fails: true));
 
-        Assert.Throws<IOException>(() => builder.Run());
+        Assert.Throws<IOException>(() => builder.Create());
         Assert.That(steps, Is.EqualTo(["OnStart", "open", "close", "dispose"]));
     }
 
@@ -42,7 +42,7 @@ public class StartStopTests
     {
         AppBuilder<StepApp> builder = Builder(new StepHost(steps)).WithApp(() => new StepApp(steps) { Fails = true });
 
-        Assert.Throws<InvalidDataException>(() => builder.Run());
+        Assert.Throws<InvalidDataException>(() => builder.Create());
         Assert.That(steps, Is.EqualTo(["OnStart", "dispose"]));
     }
 
@@ -50,7 +50,7 @@ public class StartStopTests
     public async Task The_web_host_keeps_the_container_until_the_sends_end()
     {
         TaskCompletionSource started = new TaskCompletionSource();
-        StepApp app = AppBuilder<StepApp>.WithHost(new WebHost(), ["--urls", "http://127.0.0.1:0"])
+        StepApp app = new AppBuilder<StepApp>().UseHost(new WebHost())
             .WithApp(() => new StepApp(steps))
             .UseRoot(Roots.Tests()
                 .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)))
@@ -60,7 +60,7 @@ public class StartStopTests
                 await Task.Delay(300);
                 return ending.Ended;
             })))
-            .Run();
+            .Create(["--urls", "http://127.0.0.1:0"]);
 
         Task<IMessageResult> send = app.SendAsync(Operation.Of("app/slow"));
         await started.Task;
@@ -74,15 +74,15 @@ public class StartStopTests
     public void An_app_is_for_one_builder()
     {
         StepApp app = new StepApp(steps);
-        Builder(new LocalHost()).WithApp(() => app).Run().Stop();
+        Builder(new LocalHost()).WithApp(() => app).Create().Stop();
 
-        Assert.Throws<InvalidOperationException>(() => Builder(new LocalHost()).WithApp(() => app).Run());
+        Assert.Throws<InvalidOperationException>(() => Builder(new LocalHost()).WithApp(() => app).Create());
     }
 
     [Test]
     public void The_app_runs_only_after_the_transport_opens()
     {
-        StepApp app = Builder(new StepHost(steps)).Run();
+        StepApp app = Builder(new StepHost(steps)).Create();
 
         Assert.That(app.StartState, Is.EqualTo(AppState.Starting));
         Assert.That(app.State, Is.EqualTo(AppState.Running));
@@ -94,7 +94,7 @@ public class StartStopTests
     public async Task A_stop_request_of_another_thread_in_the_start_waits_for_the_transport()
     {
         StepApp made = new StepApp(steps) { Starting = app => Task.Run(() => app.RequestStop(3)).Wait() };
-        StepApp app = Builder(new StepHost(steps)).WithApp(() => made).Run();
+        StepApp app = Builder(new StepHost(steps)).WithApp(() => made).Create();
 
         Assert.That(await app, Is.EqualTo(3));
         Assert.That(steps, Is.EqualTo(["OnStart", "open", "OnStop", "close", "dispose"]));
@@ -103,7 +103,7 @@ public class StartStopTests
     [Test]
     public async Task Many_stops_at_the_same_time_stop_one_time()
     {
-        StepApp app = Builder(new StepHost(steps)).Run();
+        StepApp app = Builder(new StepHost(steps)).Create();
 
         await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() => app.Stop(4))));
 
@@ -115,7 +115,7 @@ public class StartStopTests
     public async Task A_stop_in_OnStop_does_not_wait_for_itself()
     {
         StepApp made = new StepApp(steps) { Stopping = app => app.Stop(9) };
-        StepApp app = Builder(new StepHost(steps)).WithApp(() => made).Run();
+        StepApp app = Builder(new StepHost(steps)).WithApp(() => made).Create();
         app.RequestStop(2);
 
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(2));
@@ -128,7 +128,7 @@ public class StartStopTests
         {
             root.Configure(step);
         }
-        return AppBuilder<StepApp>.WithHost(host).WithApp(() => new StepApp(steps)).UseRoot(root);
+        return new AppBuilder<StepApp>().UseHost(host).WithApp(() => new StepApp(steps)).UseRoot(root);
     }
 
     private sealed class StepApp(List<string> steps): App

@@ -15,7 +15,7 @@ code inside the app ── IApp (send, request a stop)
 
 | Concept | Meaning |
 |---|---|
-| `AppBuilder<TApp>` | Composes one app and runs it one time |
+| `AppBuilder<TApp>` | Composes one app, creates it and starts it |
 | `App`, `IApp` | The one handle of an app: lifecycle, container and send |
 | `Host` | One transport: makes an `Operation` from the input, and the output from the result |
 | Operation channel | An `IOperationChannel`: finds the operation, makes its message and sends it to the bus |
@@ -33,6 +33,20 @@ code inside the app ── IApp (send, request a stop)
 | Gateway | A provider for an app with its own container |
 
 AppHost sends each operation through the bus of `ABox.Messages`. The [core vocabulary](https://github.com/ABox-labs/core/blob/main/docs/vocabulary.md) defines the message, the handler, the bus, the installer and the bridge.
+
+## Create an app
+
+`Create(args)` makes the app, starts it and returns it. It is the last call of the builder. The app already runs, so it has no start function.
+
+```csharp
+return await AppBuilder.Create(args);                                          // no options
+
+ShopApp app = new AppBuilder<ShopApp>().UseHost(new LocalHost()).Create();     // your App class and your host
+```
+
+- Without `UseHost`, `APPHOST_HOST` selects one of the hosts of the manifest. `UseHost` replaces only the host: the operations of the manifest stay.
+- An app uses the manifest of the assembly of its `App` class and of the entry assembly. Two apps in one process do not share a manifest.
+- `await` on the app gives the exit code.
 
 ## App
 
@@ -103,12 +117,13 @@ The builder has two optional functions for the composition:
 | `UseContainer(bridge)` | The container, on all hosts | `MicrosoftBridge` |
 
 ```csharp
-AppBuilder.Create(args)
+return await new AppBuilder<ShopApp>()
     .UseRoot(new CompositionRoot()
         .Detect()                                                  // finds the installers
         .Without<DemoInstaller>()                                  // leaves an installer out
         .Configure(context => context.Single<Clock, FakeClock>())) // replaces a service
-    .UseContainer(new AutofacBridge());
+    .UseContainer(new AutofacBridge())
+    .Create(args);
 ```
 
 - A root of the app decides its own detection. AppHost adds only its services, the operations of the manifest and the defaults.

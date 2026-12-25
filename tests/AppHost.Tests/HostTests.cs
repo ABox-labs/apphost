@@ -21,7 +21,7 @@ public class HostTests
         StringWriter output = new StringWriter();
         StringWriter error = new StringWriter();
 
-        int exit = await AppBuilder<ProbeApp>.WithHost(new ConsoleHost(output, error), args).Run().Completion.WaitAsync(wait);
+        int exit = await new AppBuilder<ProbeApp>().UseHost(new ConsoleHost(output, error)).Create(args).Completion.WaitAsync(wait);
 
         Assert.That(exit, Is.EqualTo(code));
         Assert.That(output.ToString().Trim(), Is.EqualTo(text));
@@ -33,7 +33,7 @@ public class HostTests
     {
         StringWriter output = new StringWriter();
 
-        await AppBuilder<ProbeApp>.WithHost(new ConsoleHost(output), ["help"]).Run().Completion.WaitAsync(wait);
+        await new AppBuilder<ProbeApp>().UseHost(new ConsoleHost(output)).Create(["help"]).Completion.WaitAsync(wait);
 
         Assert.That(output.ToString(), Does.Contain("calc add --a <Double> --b <Double>"));
         Assert.That(output.ToString(), Does.Contain("Adds two numbers."));
@@ -50,7 +50,7 @@ public class HostTests
             """);
         StringWriter output = new StringWriter();
 
-        int exit = await AppBuilder<ProbeApp>.WithHost(new PipeHost(input, output)).Run().Completion.WaitAsync(wait);
+        int exit = await new AppBuilder<ProbeApp>().UseHost(new PipeHost(input, output)).Create().Completion.WaitAsync(wait);
         List<JsonElement> lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonDocument.Parse(l).RootElement).ToList();
 
         Assert.That(exit, Is.EqualTo(0));
@@ -64,7 +64,7 @@ public class HostTests
     public async Task Web_maps_each_operation_and_its_errors()
     {
         WebHost host = new WebHost();
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"]).Run();
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(host).Create(["--urls", "http://127.0.0.1:0"]);
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         HttpResponseMessage add = await http.PostAsJsonAsync("/api/calc/add", new { a = 2, b = 3 });
@@ -92,7 +92,7 @@ public class HostTests
     {
         Pipe toServer = new Pipe();
         Pipe toClient = new Pipe();
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(new McpHost(toServer.Reader.AsStream(), toClient.Writer.AsStream())).Run();
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(new McpHost(toServer.Reader.AsStream(), toClient.Writer.AsStream())).Create();
         await using McpClient client = await McpClient.CreateAsync(new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()));
 
         IList<McpClientTool> tools = await client.ListToolsAsync();
@@ -110,7 +110,7 @@ public class HostTests
     [Test]
     public async Task Local_needs_only_the_app()
     {
-        await using ProbeApp app = AppBuilder<ProbeApp>.WithHost(new LocalHost()).Run();
+        await using ProbeApp app = new AppBuilder<ProbeApp>().UseHost(new LocalHost()).Create();
 
         Result<Pong> result = await app.SendAsync(new Ping("x"));
 

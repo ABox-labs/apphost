@@ -7,6 +7,7 @@ This document says how to write a test and how to run the tests. Read it before 
 | Path | Content |
 |---|---|
 | `tests/AppHost.Tests/` | One test class for each concern |
+| `tests/Apps/` | Small apps with a manifest, for the tests of two apps in one process |
 | `tests/Packages/` | Apps that use only the packages |
 
 - The type scan reads the full test assembly, so a validator or a hook in it runs in each test app. It must do nothing in the other tests.

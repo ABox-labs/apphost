@@ -1,0 +1,4 @@
+<Project>
+  <!-- Each app here has a manifest, and the tests run it in code. The build is the same as for a sample. -->
+  <Import Project="$(MSBuildThisFileDirectory)../../samples/Directory.Build.targets" />
+</Project>

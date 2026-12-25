@@ -1,7 +1,7 @@
 using ABox.AppHost;
 using ABox.Composition.Installers;
 
-return await AppBuilder.Create(args).Run();
+return await AppBuilder.Create(args);
 
 public sealed class Greeter(Words words) {
     public string Hello(string name) => $"{words.Hello} {name}";

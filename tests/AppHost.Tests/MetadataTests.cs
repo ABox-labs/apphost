@@ -6,7 +6,7 @@ public class MetadataTests
     public async Task The_catalog_has_the_values_but_not_the_services()
     {
         ExposeTests.ListHost host = new ExposeTests.ListHost();
-        await using ProbeApp app = ProbeApp.On(host).Run();
+        await using ProbeApp app = ProbeApp.On(host).Create();
         IReadOnlyList<OperationInfo> operations = host.Operations;
 
         OperationInfo add = operations.Single(o => o.Name == "calc/add");
@@ -23,7 +23,7 @@ public class MetadataTests
     public async Task A_command_gives_its_key_values_description_and_result()
     {
         ExposeTests.ListHost host = new ExposeTests.ListHost();
-        await using ProbeApp app = ProbeApp.On(host).Run();
+        await using ProbeApp app = ProbeApp.On(host).Create();
         IReadOnlyList<OperationInfo> operations = host.Operations;
 
         OperationInfo ping = operations.Single(o => o.Name == "tests/ping");

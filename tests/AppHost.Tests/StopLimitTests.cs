@@ -97,10 +97,10 @@ public class StopLimitTests
 
     private static LimitApp Run(Host host, TimeSpan limit, Func<CancellationToken, Task<string>> slow, params string[] args)
     {
-        return AppBuilder<LimitApp>.WithHost(host, args)
+        return new AppBuilder<LimitApp>().UseHost(host)
             .WithApp(() => new LimitApp(limit))
             .UseRoot(Roots.Tests().Configure(context => context.AddOperation("app/slow", slow)))
-            .Run();
+            .Create(args);
     }
 
     private sealed class LimitApp(TimeSpan limit): App

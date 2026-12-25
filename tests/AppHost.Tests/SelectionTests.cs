@@ -2,6 +2,7 @@ using Calculator.Full;
 
 namespace ABox.AppHost.Tests;
 
+[NonParallelizable]
 public class SelectionTests
 {
     private static readonly HostOption consoleOption = new("Console", () => new LocalHost());
@@ -33,24 +34,42 @@ public class SelectionTests
         Assert.That(error, Does.Contain("'mcp'").And.Contain("Console"));
     }
 
-    [Test]
-    public async Task A_failed_selection_exits_with_2()
+    [TestCase("nope", 2)]
+    [TestCase("console", 0)]
+    public async Task Create_selects_the_host_by_the_variable(string name, int exitCode)
     {
-        Assert.That(await AppBuilder<CalculatorApp>.Create([], "mcp", [consoleOption]).Run(), Is.EqualTo(2));
+        Assert.That(await Selected(name), Is.EqualTo(exitCode));
     }
 
     [Test]
-    public async Task The_selected_host_runs_the_app()
+    public async Task The_build_registers_the_hosts_of_the_manifest()
     {
-        HostOption console = new HostOption("Console", () => new Hosts.ConsoleHost());
-        string[] args = ["calc", "add", "--a", "2", "--b", "3"];
-        Assert.That(await AppBuilder<CalculatorApp>.Create(args, "console", [console]).Run(), Is.EqualTo(0));
+        TextWriter before = Console.Error;
+        StringWriter error = new StringWriter();
+        Console.SetError(error);
+        try
+        {
+            await Selected("nope");
+        }
+        finally
+        {
+            Console.SetError(before);
+        }
+
+        Assert.That(error.ToString(), Does.Contain("Console").And.Contain("Pipe").And.Contain("Web").And.Contain("Mcp"));
     }
 
-    [Test]
-    public void The_build_registers_the_hosts_of_the_manifest()
+    private static async Task<int> Selected(string name)
     {
-        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(typeof(CalculatorApp).Module.ModuleHandle);
-        Assert.That(AppBuilder.Hosts.Select(host => host.Name), Is.EquivalentTo(new[] { "Console", "Pipe", "Web", "Mcp" }));
+        string? before = Environment.GetEnvironmentVariable(AppBuilder.HostVariable);
+        Environment.SetEnvironmentVariable(AppBuilder.HostVariable, name);
+        try
+        {
+            return await new AppBuilder<CalculatorApp>().Create("calc", "add", "--a", "2", "--b", "3");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AppBuilder.HostVariable, before);
+        }
     }
 }
