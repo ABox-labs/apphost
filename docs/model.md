@@ -96,6 +96,7 @@ public interface IApp {
 
 - An exception of a handler gives the error `operation.failed`. It does not reach the transport.
 - One map gives the exit code and the HTTP status of each error.
+- On the console, a result can give its own exit code. [Operations](operations.md#exit-code) gives the rules.
 
 ## Composition
 

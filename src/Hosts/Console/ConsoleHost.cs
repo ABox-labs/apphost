@@ -40,7 +40,17 @@ public class ConsoleHost: Host
 
     protected virtual int ExitCodeOf(IMessageResult result)
     {
-        return result.Error is { } error ? Errors.ExitCode(error) : result.Value is IExitCode code ? code.ExitCode : 0;
+        return result switch
+        {
+            { Error: { } error } => Errors.ExitCode(error),
+            { Value: IExitCode value } => value.ExitCode,
+            _ => ExitCodeProperty(result.Value) ?? 0,
+        };
+    }
+
+    private static int? ExitCodeProperty(object? value)
+    {
+        return (int?)value?.GetType().GetProperty(nameof(IExitCode.ExitCode), typeof(int))?.GetGetMethod()?.Invoke(value, null);
     }
 
     private async Task RunAsync(Operation operation, IApp app, CancellationToken ct)

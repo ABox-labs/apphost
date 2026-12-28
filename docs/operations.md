@@ -123,6 +123,32 @@ The values of an `Operation` are JSON from the transport to the binder. The pipe
 
 The names of values are not case-sensitive, and the last value of a name wins. On the web host, a value of the body wins over the query. An empty body gives no values. A body that is not valid JSON gives 400.
 
+## Exit code
+
+The console host prints the result. The exit code comes from the outcome:
+
+| Outcome | Exit code |
+|---|---|
+| The result has a public `int ExitCode` property, or implements `IExitCode` of `ABox.Messages` | The value of the property |
+| Another result, also a plain `int` | 0 |
+| An exception of the method or the handler | 1 |
+| An unknown operation or a value that is not valid | 2 |
+| A cancel by a signal, for example Ctrl+C | 130 |
+
+A library needs no reference for its own exit code:
+
+```csharp
+public sealed record Report(IReadOnlyList<string> Findings) {
+    public int ExitCode => Findings.Count == 0 ? 0 : 1;
+}
+
+public Task<Report> Validate(string path) { ... }
+```
+
+- The rule is the same for a method, a command and a provider.
+- To report wrong input of the caller, return a result with `ExitCode` 2. Each exception gives 1, also `ArgumentException`.
+- The other hosts give the property only as data.
+
 ## Key and effect on each host
 
 The key and the effect are host-neutral. Each host maps them to its own form:
