@@ -1,5 +1,5 @@
 # The format and style rules of all ABox repositories. EnforceCodeStyleInBuild makes the build report them.
-# A base file: change it only in ABox-labs/core (docs/guidelines.md there). Put an exception in the .editorconfig of a subfolder.
+# A base file: change it only in ABox-labs/template (README.md there). Put an exception in the .editorconfig of a subfolder.
 root = true
 
 [*]

@@ -1,28 +1,31 @@
-# Packs all packages with one version and pushes them to nuget.org. It runs only on purpose: a merge publishes nothing.
-# Run it by hand on main to publish the next preview: the highest v<base>-preview.<n> tag plus one. <base> is the
-# Version of src/Directory.Build.props. The workflow pushes the tag before the packages, so a failed run does
-# not give the same number to a different commit. A rerun of the same commit uses its tag again.
-# Push a tag v<version> to publish that version.
+# Packs all packages with one version and pushes them to nuget.org.
+# A push to dev publishes the next preview, and a push to main publishes the next release, if the push can change a
+# package (paths below). A manual start on dev or main publishes without such a change.
+# scripts/version.sh calculates the version. The workflow pushes the tag before the packages, so a failed push does not
+# give the same number to a different commit. A rerun of the same commit uses its tag again.
 # nuget.org trusts this file through a Trusted Publishing policy, so there is no stored key. The policy has the
 # repository and the name of this file. NUGET_USER is the nuget.org profile that made the policy.
 name: Publish
 
 on:
-  workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [dev, main]
+    paths: ['src/**', '!src/**/.editorconfig', 'Directory.Build.props', 'Directory.Packages.props', 'global.json', 'scripts/*.sh', 'tests/Packages/check.sh']
+  workflow_dispatch:
 
 permissions:
   contents: write
   id-token: write
 
 concurrency:
-  group: publish
+  # One group for each branch, so a preview never replaces a release that waits.
+  group: publish-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+    # A manual start on another branch publishes nothing.
+    if: github.ref_name == 'dev' || github.ref_name == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,31 +36,26 @@ jobs:
           global-json-file: global.json
       - run: dotnet test --solution ABox.AppHost.slnx
 
-      - name: Get the version from the tag
-        if: github.ref_type == 'tag'
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-
-      - name: Get the preview version of the commit
-        if: github.ref_type == 'branch'
-        run: |
-          base=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' src/Directory.Build.props)
-          tag=$(git tag --points-at HEAD --list "v$base-preview.*" | sort -V | tail -1)
-          if [ -z "$tag" ]; then
-            last=$(git tag --list "v$base-preview.*" | sed 's|.*\.||' | sort -n | tail -1)
-            tag="v$base-preview.$(( ${last:-0} + 1 ))"
-            git tag "$tag"
-            git push origin "$tag"
-          fi
-          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
-
       - name: Pack and check the packages
-        run: tests/Packages/check.sh "$VERSION"
+        run: |
+          version=$(scripts/version.sh ${{ github.ref_name == 'main' && 'release' || 'preview' }})
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          tests/Packages/check.sh "$version"
+          scripts/compatibility.sh artifacts/feed "$version"
 
+      # This comes before the tag, so a repository without a policy uses no version.
       - name: Get a temporary key from nuget.org
         id: login
         uses: NuGet/login@v1
         with:
           user: ${{ vars.NUGET_USER }}
+
+      - name: Push the tag of the version
+        run: |
+          if [ -z "$(git tag --list "v$VERSION")" ]; then
+            git tag "v$VERSION"
+            git push origin "v$VERSION"
+          fi
 
       - name: Push
         env:

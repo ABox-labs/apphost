@@ -1,10 +1,10 @@
-# The tests and the package check, for each pull request and each merge to main. It publishes nothing.
+# The tests and the package check, for each pull request. Publish runs the same steps on dev and main if a package can change.
+# A pull request to main is a release, so it must come from dev, and the check packs the released version.
+# The rulesets of dev and main require the check "ci", so its name must not change.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,11 +12,41 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Refuse a branch other than dev
+        if: github.base_ref == 'main' && (github.head_ref != 'dev' || github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::Only dev can merge into main. Change the base of this pull request to dev. See docs/workflow.md."
+          exit 1
       - uses: actions/checkout@v4
+        with:
+          # The version comes from the tags.
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - run: dotnet test --solution ABox.AppHost.slnx
-      - run: tests/Packages/check.sh
+      # A released version gives the error NU5104 if a package depends on a preview.
+      - name: Pack and check the packages
+        run: |
+          version=$(scripts/version.sh ${{ github.base_ref == 'main' && 'release' || 'preview' }})
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          tests/Packages/check.sh "$version"
+      - name: Compare the API with the last release
+        if: runner.os == 'Linux'
+        run: scripts/compatibility.sh artifacts/feed "$VERSION"
+
+  ci:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }}" = success

@@ -2,7 +2,7 @@
 
 This document gives the C# rules that no analyzer enforces: language rules, the folders of a library, handlers and methods, reuse and platform use. Read it before you write or change C# code, or add a folder to a library. `.editorconfig` holds the format and style rules.
 
-This is a base file: it is the same in all ABox repositories. Change it only in `ABox-labs/core`.
+This is a base file: it is the same in all ABox repositories. Change it only in `ABox-labs/template`.
 
 ## C#
 
@@ -22,17 +22,17 @@ These rules are for a library, not for an app. A concept is a term of `docs/voca
 
 ```text
 src/<Library>/
-  <Library>Installer.cs  entry point and library setup
+  <Library>Installer.cs  entry point, if the library needs setup
   <Concept>/
     <Base>.cs            base types of the concept
     <Detail>/            implementations, variants, generics
 ```
 
 - The root folder holds only the entry points and the setup of the full library.
-- Each concept has one folder. The folder has the name of the concept, not of a layer such as `Contracts`.
-- The root of a concept folder holds its base types. The details go in subfolders, one level deep.
-- Concepts have no circular dependency, also not through other concepts. A subfolder counts as part of its concept.
-- A concept does not use a type of the root folder. If it must, move that type to a concept.
+- A library has an installer only if it needs setup.
+- Each concept has one folder, with the name of the concept.
+- The root of a concept folder holds its base types. The details go in subfolders. The depth has no fixed limit.
+- Libraries have no circular dependency. The concepts of one library can use each other.
 - A folder does not have the name of a type in the library. The compiler can read the name as the namespace.
 - A library with one concept has no concept folder. All its files stay in the root folder.
 

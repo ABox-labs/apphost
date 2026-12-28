@@ -10,6 +10,14 @@ Each section is one subject. It says what you can look for and which document ha
 
 If you look for what AppHost does, its packages, or how to use and build it, read [README.md](README.md).
 
+## Root folder
+
+If you look for why a root file exists, or how to add, change or remove one, read [docs/root.md](docs/root.md).
+
+## Workflow
+
+If you look for the branch rules, how a version is published, or how to update the shared files, read [docs/workflow.md](docs/workflow.md).
+
 ## Model
 
 If you look for a concept, its name or its rules, read [docs/model.md](docs/model.md). The code uses only these names.

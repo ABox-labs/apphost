@@ -2,7 +2,7 @@
 
 This document says how to write and change `AGENTS.md` and the documents in `docs/`. Read it before you add or change a document.
 
-This is a base file: it is the same in all ABox repositories. Change it only in `ABox-labs/core`.
+This is a base file: it is the same in all ABox repositories. Change it only in `ABox-labs/template`.
 
 `AGENTS.md` is an index. Agents read it on each task, so it stays short.
 
