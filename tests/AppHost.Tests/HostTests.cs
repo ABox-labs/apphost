@@ -28,6 +28,39 @@ public class HostTests
         Assert.That(error.ToString(), code == 0 ? Is.Empty : Is.Not.Empty);
     }
 
+    [TestCase("report")]
+    [TestCase("report-later")]
+    [TestCase("report-soon")]
+    public async Task Console_exits_with_the_exit_code_property_of_the_result_and_prints_the_result(string operation)
+    {
+        StringWriter output = new StringWriter();
+
+        int exit = await RunCheckAsync(operation, output);
+
+        Assert.That(exit, Is.EqualTo(4));
+        Assert.That(JsonDocument.Parse(output.ToString()).RootElement.GetProperty("finding").GetString(), Is.EqualTo("broken"));
+    }
+
+    [TestCase("number")]
+    [TestCase("text-code")]
+    public async Task Console_exits_with_0_for_a_result_without_an_int_exit_code_property(string operation)
+    {
+        StringWriter output = new StringWriter();
+
+        int exit = await RunCheckAsync(operation, output);
+
+        Assert.That(exit, Is.EqualTo(0));
+        Assert.That(output.ToString(), Does.Contain("3"));
+    }
+
+    [Test]
+    public async Task Console_exits_with_1_for_an_argument_exception_of_a_method()
+    {
+        int exit = await RunCheckAsync("reject", new StringWriter());
+
+        Assert.That(exit, Is.EqualTo(1));
+    }
+
     [Test]
     public async Task Console_help_lists_the_operations_from_the_metadata()
     {
@@ -115,5 +148,53 @@ public class HostTests
         Result<Pong> result = await app.SendAsync(new Ping("x"));
 
         Assert.That(result.Value.Text, Is.EqualTo("pong x"));
+    }
+
+    private static Task<int> RunCheckAsync(string operation, StringWriter output)
+    {
+        return new AppBuilder<DefaultApp>()
+            .UseHost(new ConsoleHost(output, new StringWriter()))
+            .UseRoot(Roots.Tests().Configure(context => context.Expose<Checks>("check")))
+            .Create(["check", operation])
+            .Completion.WaitAsync(wait);
+    }
+
+    public sealed record Report(string Finding, int ExitCode);
+
+    public sealed record TextCode(string ExitCode);
+
+    public sealed class Checks
+    {
+        public Report Report()
+        {
+            return new Report("broken", 4);
+        }
+
+        public async Task<Report> ReportLater()
+        {
+            await Task.Yield();
+            return Report();
+        }
+
+        public async ValueTask<Report> ReportSoon()
+        {
+            await Task.Yield();
+            return Report();
+        }
+
+        public int Number()
+        {
+            return 3;
+        }
+
+        public TextCode TextCode()
+        {
+            return new TextCode("3");
+        }
+
+        public Report Reject()
+        {
+            throw new ArgumentException("The path is not valid.");
+        }
     }
 }
