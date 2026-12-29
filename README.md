@@ -150,15 +150,16 @@ To put only one host in an artifact, override the list: `dotnet publish -p:AppHo
 
 An app without the SDK references the package of each host itself. If you write a host of your own, reference its project or package, and add its name to `hosts`.
 
-## Publish
+## Get the packages
 
-A merge to `main` publishes nothing. The packages go to [nuget.org](https://www.nuget.org/packages/ABox.AppHost) only on purpose:
-
-- For the next preview, run the `Publish` workflow by hand on `main`.
-- For a specific version, push the tag `v<version>`.
+All packages have the same version. [nuget.org](https://www.nuget.org/packages/ABox.AppHost) has the releases from `main` and the previews from `dev`. To use a preview, give its full version.
 
 ## Build and test
 
 1. Install the .NET 10 SDK.
 2. Run the tests: `dotnet test --solution ABox.AppHost.slnx`.
 3. Pack AppHost and run an app that uses only the packages: `tests/Packages/check.sh`.
+
+## Change the code
+
+Start with [AGENTS.md](AGENTS.md). It is the index of the guides in `docs/`.
