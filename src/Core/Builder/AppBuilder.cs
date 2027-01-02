@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using ABox.Composition;
 using ABox.Composition.Containers;
-using ABox.Composition.Installers;
 using ABox.Composition.Installers.Detection;
 using ABox.Composition.Microsoft;
 using ABox.Messages;
@@ -61,7 +60,7 @@ public sealed class AppBuilder<TApp> where TApp : App
         app = newApp() ?? throw new InvalidOperationException($"The factory of WithApp gave no {typeof(TApp).Name}.");
         app.Claim();
         IServiceCollection services = started.NewServices();
-        AppInstallation installation = new AppInstallation(root ?? DefaultRoot(manifests), context => AddApp(context, started, manifests));
+        AppInstallation installation = new AppInstallation(root ?? DefaultRoot(manifests), target => AddApp(target, started, manifests));
         installation.InstallTo(services);
         IServiceProvider provider = started.NewProvider(services, installed => AppContainer.Build(installed, bridge ?? new MicrosoftBridge()));
         app.Start(started, provider);
@@ -82,27 +81,27 @@ public sealed class AppBuilder<TApp> where TApp : App
         return detecting;
     }
 
-    private void AddApp(InstallContext context, Host started, IReadOnlyList<AppManifest> manifests)
+    private void AddApp(IServiceCollection services, Host started, IReadOnlyList<AppManifest> manifests)
     {
         foreach(AppManifest manifest in manifests)
         {
-            manifest.AddOperations(context);
+            manifest.AddOperations(services);
         }
-        AddDefaults(context, started);
+        AddDefaults(services, started);
     }
 
-    private void AddDefaults(InstallContext context, Host started)
+    private void AddDefaults(IServiceCollection services, Host started)
     {
-        context.Services.TryAddSingleton(started.ReadArguments());
-        context.Single<IApp>(app!);
-        if(!context.Services.Any(d => d.ServiceType == typeof(NoMessages)))
+        services.TryAddSingleton(started.ReadArguments());
+        services.AddSingleton<IApp>(app!);
+        if(!services.Any(d => d.ServiceType == typeof(NoMessages)))
         {
-            context.Single<IOperationProvider>(provider => new MessageProvider(
+            services.AddSingleton<IOperationProvider>(provider => new MessageProvider(
                 provider.GetRequiredService<ISerializer>(), provider.GetRequiredService<MessageCatalog>()));
         }
-        if(!context.Services.HasPipeline(typeof(OperationCall)))
+        if(!services.HasPipeline(typeof(OperationCall)))
         {
-            context.Services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
+            services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
         }
     }
 

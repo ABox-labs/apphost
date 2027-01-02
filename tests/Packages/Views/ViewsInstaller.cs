@@ -10,9 +10,9 @@ public sealed class Greeter {
 }
 
 public sealed class ViewsInstaller: Installer {
-    protected override void Install(InstallContext context) {
-        context.Services.AddRazorComponents().AddInteractiveServerComponents();
-        context.Services.AddTransient<IStartupFilter, ViewsFilter>();
+    protected override void Install(IServiceCollection services) {
+        services.AddRazorComponents().AddInteractiveServerComponents();
+        services.AddTransient<IStartupFilter, ViewsFilter>();
     }
 }
 

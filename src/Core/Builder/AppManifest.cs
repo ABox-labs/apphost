@@ -1,5 +1,5 @@
 using System.Reflection;
-using ABox.Composition.Installers;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
 
@@ -11,5 +11,5 @@ public sealed class AppManifest(Assembly app)
 
     public IReadOnlyList<string> Projects { get; init; } = [];
 
-    public Action<InstallContext> AddOperations { get; init; } = _ => { };
+    public Action<IServiceCollection> AddOperations { get; init; } = _ => { };
 }

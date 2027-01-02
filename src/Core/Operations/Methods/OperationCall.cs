@@ -1,5 +1,6 @@
 namespace ABox.AppHost;
 
+[MessageKey("app-host/operation-call")]
 public sealed class OperationCall: IMessage<object?>
 {
     internal OperationCall(BoundOperation operation, object?[] arguments)
@@ -7,8 +8,6 @@ public sealed class OperationCall: IMessage<object?>
         Operation = operation;
         Arguments = arguments;
     }
-
-    public string Key => "app-host/operation-call";
 
     public Effect Effect => Effect.Write;
 

@@ -3,5 +3,5 @@
 dotnet_diagnostic.IDE0130.severity = none
 
 # The service container makes these types, or they are only a mark in it.
-[{AppHostInstaller,InstallContextExtensions,OperationCallHandler,OperationCatalog,OperationChannel,WebParts}.cs]
+[{AppHostInstaller,OperationCallHandler,OperationCatalog,OperationChannel,OperationServiceCollectionExtensions,WebParts}.cs]
 dotnet_diagnostic.CA1812.severity = none

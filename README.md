@@ -122,9 +122,10 @@ A library or an app registers its services in an installer of [`ABox.Composition
 
 ```csharp
 using ABox.Composition.Installers;
+using Microsoft.Extensions.DependencyInjection;
 
 public sealed class CalculatorInstaller: Installer {
-    protected override void Install(InstallContext context) => context.Single<Tape>();
+    protected override void Install(IServiceCollection services) => services.AddSingleton<Tape>();
 }
 ```
 

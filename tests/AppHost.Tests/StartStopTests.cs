@@ -1,6 +1,5 @@
 using ABox.AppHost.Hosts;
 using ABox.Composition;
-using ABox.Composition.Installers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost.Tests;
@@ -23,7 +22,7 @@ public class StartStopTests
     public async Task OnStart_can_send()
     {
         StepApp made = new StepApp([]) { Sends = Operation.Of("app/ping") };
-        await using StepApp app = Builder(new LocalHost(), context => context.AddOperation("app/ping", () => "pong")).WithApp(() => made).Create();
+        await using StepApp app = Builder(new LocalHost(), services => services.AddOperation("app/ping", () => "pong")).WithApp(() => made).Create();
 
         Assert.That((await app.Sent!).Value, Is.EqualTo("pong"));
     }
@@ -53,8 +52,8 @@ public class StartStopTests
         StepApp app = new AppBuilder<StepApp>().UseHost(new WebHost())
             .WithApp(() => new StepApp(steps))
             .UseRoot(Roots.Tests()
-                .Configure(context => context.Services.AddSingleton(_ => new Ending(steps)))
-                .Configure(context => context.AddOperation("app/slow", async (Ending ending) =>
+                .Configure(services => services.AddSingleton(_ => new Ending(steps)))
+                .Configure(services => services.AddOperation("app/slow", async (Ending ending) =>
             {
                 started.SetResult();
                 await Task.Delay(300);
@@ -121,10 +120,10 @@ public class StartStopTests
         Assert.That(await app.Completion.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(2));
     }
 
-    private AppBuilder<StepApp> Builder(Host host, params Action<InstallContext>[] configure)
+    private AppBuilder<StepApp> Builder(Host host, params Action<IServiceCollection>[] configure)
     {
-        CompositionRoot root = Roots.Tests().Configure(context => context.Services.AddSingleton(_ => new Ending(steps)));
-        foreach(Action<InstallContext> step in configure)
+        CompositionRoot root = Roots.Tests().Configure(services => services.AddSingleton(_ => new Ending(steps)));
+        foreach(Action<IServiceCollection> step in configure)
         {
             root.Configure(step);
         }

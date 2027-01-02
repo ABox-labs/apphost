@@ -32,7 +32,7 @@ public class CompositionTests
     public async Task Configure_of_the_root_replaces_a_service_of_an_installer()
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .UseRoot(Roots.Calculator().Configure(context => context.Single(new Origin("root"))))
+            .UseRoot(Roots.Calculator().Configure(services => services.AddSingleton(new Origin("root"))))
             .Create();
 
         Assert.That(app.Provider.GetRequiredService<Origin>().Name, Is.EqualTo("root"));
@@ -42,7 +42,7 @@ public class CompositionTests
     public async Task A_root_that_detects_nothing_gets_only_the_services_of_AppHost()
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .UseRoot(new CompositionRoot().Configure(context => context.AddOperation("app/one", () => 1)))
+            .UseRoot(new CompositionRoot().Configure(services => services.AddOperation("app/one", () => 1)))
             .Create();
 
         IMessageResult one = await app.SendAsync(Operation.Of("app/one"));
@@ -103,7 +103,7 @@ public class CompositionTests
     public async Task An_app_with_no_default_pipeline_runs_its_operations()
     {
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .UseRoot(Roots.Calculator().Configure(context => context.Services.WithoutDefaultPipeline().AddPipeline(new(typeof(ICommand)))))
+            .UseRoot(Roots.Calculator().Configure(services => services.WithoutDefaultPipeline().AddPipeline(new(typeof(ICommand)))))
             .Create();
 
         IMessageResult sum = await app.SendAsync(Operation.Of("calc/add", ("a", 1), ("b", 2)));
@@ -129,15 +129,15 @@ public class CompositionTests
         public ProbeRoot()
         {
             Detect(typeof(ProbeRoot).Assembly);
-            Configure(context => context.Single(new Origin("root class")));
+            Configure(services => services.AddSingleton(new Origin("root class")));
         }
     }
 
     public sealed class OriginInstaller: Installer
     {
-        protected override void Install(InstallContext context)
+        protected override void Install(IServiceCollection services)
         {
-            context.Single(new Origin("installer"));
+            services.AddSingleton(new Origin("installer"));
         }
     }
 }

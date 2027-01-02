@@ -8,12 +8,12 @@ namespace Calculator.Full;
 
 public sealed class CalculatorInstaller: Installer
 {
-    protected override void Install(InstallContext context)
+    protected override void Install(IServiceCollection services)
     {
-        context.Single<Core.Calculator>();
-        context.Single<NoteBook>();
-        context.AddProvider<CalculatorOperations>();
-        context.Expose<NotesOperations>();
-        context.Services.AddLogging(logs => logs.AddConsole(console => console.LogToStandardErrorThreshold = LogLevel.Trace));
+        services.AddSingleton<Core.Calculator>();
+        services.AddSingleton<NoteBook>();
+        services.AddProvider<CalculatorOperations>();
+        services.Expose<NotesOperations>();
+        services.AddLogging(logs => logs.AddConsole(console => console.LogToStandardErrorThreshold = LogLevel.Trace));
     }
 }

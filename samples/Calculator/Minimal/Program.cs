@@ -6,5 +6,5 @@ using Microsoft.Extensions.Logging;
 return await new AppBuilder<DefaultApp>()
     .UseRoot(new CompositionRoot()
         .Detect()
-        .Configure(context => context.Services.AddLogging(logs => logs.AddConsole(console => console.LogToStandardErrorThreshold = LogLevel.Trace))))
+        .Configure(services => services.AddLogging(logs => logs.AddConsole(console => console.LogToStandardErrorThreshold = LogLevel.Trace))))
     .Create(args);

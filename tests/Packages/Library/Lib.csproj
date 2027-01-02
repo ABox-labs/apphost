@@ -9,6 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../part/Part.csproj" />
-    <PackageReference Include="ABox.Messages" Version="0.1.0" />
+    <PackageReference Include="ABox.Messages" Version="0.2.0-preview.2" />
   </ItemGroup>
 </Project>
