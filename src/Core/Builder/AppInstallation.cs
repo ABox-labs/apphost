@@ -1,5 +1,4 @@
 using ABox.Composition;
-using ABox.Composition.Installers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost;
@@ -7,10 +6,10 @@ namespace ABox.AppHost;
 internal sealed class AppInstallation
 {
     private readonly CompositionRoot root;
-    private readonly Action<InstallContext> addApp;
+    private readonly Action<IServiceCollection> addApp;
     private IServiceCollection? target;
 
-    public AppInstallation(CompositionRoot root, Action<InstallContext> addApp)
+    public AppInstallation(CompositionRoot root, Action<IServiceCollection> addApp)
     {
         this.root = root.Install<AppHostInstaller>().Configure(AddTo);
         this.addApp = addApp;
@@ -23,11 +22,11 @@ internal sealed class AppInstallation
         target = null;
     }
 
-    private void AddTo(InstallContext context)
+    private void AddTo(IServiceCollection services)
     {
-        if(ReferenceEquals(context.Services, target))
+        if(ReferenceEquals(services, target))
         {
-            addApp(context);
+            addApp(services);
         }
     }
 }

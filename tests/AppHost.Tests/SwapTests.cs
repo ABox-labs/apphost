@@ -53,8 +53,8 @@ public class SwapTests
         ScopeHost host = new ScopeHost();
         await using ProbeApp app = ProbeApp.On(host)
             .UseRoot(Roots.Calculator()
-                .Configure(context => context.Services.AddScoped<Counter>())
-                .Configure(context => context.AddOperation("count/next", (Counter counter) => ++counter.Value)))
+                .Configure(services => services.AddScoped<Counter>())
+                .Configure(services => services.AddOperation("count/next", (Counter counter) => ++counter.Value)))
             .Create();
         using IServiceScope scope = app.Provider.CreateScope();
 
@@ -69,7 +69,7 @@ public class SwapTests
     [Test]
     public async Task The_app_can_remove_the_default_provider()
     {
-        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Configure(context => context.WithoutMessageIntegration())).Create();
+        await using ProbeApp app = ProbeApp.On(new LocalHost()).UseRoot(Roots.Calculator().Configure(services => services.WithoutMessageIntegration())).Create();
 
         IMessageResult ping = await app.SendAsync(Operation.Of("ping", ("name", "bo")));
         IMessageResult typed = await app.SendAsync((object)new Ping("bo"));
@@ -85,7 +85,7 @@ public class SwapTests
     {
         Seen after = new Seen();
         await using ProbeApp app = ProbeApp.On(new LocalHost())
-            .UseRoot(Roots.Calculator().Configure(context => context.Services
+            .UseRoot(Roots.Calculator().Configure(services => services
                 .AddSingleton(new NoNegative(on: true))
                 .AddSingleton(after)))
             .Create();

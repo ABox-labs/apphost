@@ -154,7 +154,7 @@ public class HostTests
     {
         return new AppBuilder<DefaultApp>()
             .UseHost(new ConsoleHost(output, new StringWriter()))
-            .UseRoot(Roots.Tests().Configure(context => context.Expose<Checks>("check")))
+            .UseRoot(Roots.Tests().Configure(services => services.Expose<Checks>("check")))
             .Create(["check", operation])
             .Completion.WaitAsync(wait);
     }

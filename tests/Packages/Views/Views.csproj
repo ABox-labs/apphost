@@ -10,6 +10,6 @@
   <ItemGroup>
     <AppHostBuildFile Include="Assets.targets" Host="Web" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="ABox.Messages" Version="0.1.0" />
+    <PackageReference Include="ABox.Messages" Version="0.2.0-preview.2" />
   </ItemGroup>
 </Project>

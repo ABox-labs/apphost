@@ -34,7 +34,7 @@ This document says how the projects reference each other, where code goes, and w
 - The API is `AppBuilder`, `App` and `Host`. Do not add an entry type, and do not subclass the builder.
 - Put each function that controls the app on `IApp`, not on the host.
 - Each default is a choice. Register it in `AppHostInstaller` in a form that the app can replace, for example `TryAdd`. A default that depends on the choices of the app goes in `AppBuilder.AddDefaults`.
-- A function that adds operations is an extension of `InstallContext`, so it is the same in an installer and in `Configure` of the root.
+- A function that adds operations is an extension of `IServiceCollection`, so it is the same in an installer and in `Configure` of the root.
 - The builder has only two functions for the composition: `UseRoot` and `UseContainer`. Do not copy a function of `CompositionRoot` to the builder.
 - Do not infer the host from the input.
 

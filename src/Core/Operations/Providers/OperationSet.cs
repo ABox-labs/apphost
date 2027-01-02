@@ -68,7 +68,7 @@ public sealed class OperationSet
         if(entries.Find(e => string.Equals(e.Info.Name, entry.Info.Name, StringComparison.OrdinalIgnoreCase)) is { } same)
         {
             throw new InvalidOperationException(
-                $"Two operations have the name '{entry.Info.Name}': {same.Target} and {entry.Target}. Give one of them a group, or override the key of the command.");
+                $"Two operations have the name '{entry.Info.Name}': {same.Target} and {entry.Target}. Give one of them a group, or give the command its own key with [MessageKey].");
         }
         entries.Add(entry);
         return this;

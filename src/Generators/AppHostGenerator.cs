@@ -79,7 +79,7 @@ public sealed class AppHostGenerator: IIncrementalGenerator
         switch(manifest.Discovery)
         {
             case Discovery.Methods methods:
-                compose.Add("context.WithoutMessageIntegration();");
+                compose.Add("services.WithoutMessageIntegration();");
                 foreach(MethodEntry methodEntry in methods.Entries)
                 {
                     if(ExposeCall(output, compilation, methodEntry.Group, methodEntry.Target, path) is { } expose)
@@ -87,7 +87,7 @@ public sealed class AppHostGenerator: IIncrementalGenerator
                 }
                 break;
             case Discovery.Provider provider:
-                compose.Add("context.WithoutMessageIntegration();");
+                compose.Add("services.WithoutMessageIntegration();");
                 if(ProviderCall(output, compilation, provider.Name, path) is { } use)
                     compose.Add(use);
                 break;
@@ -112,7 +112,7 @@ public sealed class AppHostGenerator: IIncrementalGenerator
             code.AppendLine($"                {Literal(project)},");
         }
         code.AppendLine("            },")
-            .AppendLine("            AddOperations = static context => {");
+            .AppendLine("            AddOperations = static services => {");
         foreach(string line in compose)
             code.AppendLine("                " + line);
         code.AppendLine("            },")
@@ -223,10 +223,10 @@ public sealed class AppHostGenerator: IIncrementalGenerator
     {
         string groupText = group is null ? "null" : Literal(group);
         if(compilation.GetTypeByMetadataName(target.Trim()) is { } type)
-            return $"context.Expose(typeof({Display(type)}), {groupText});";
+            return $"services.Expose(typeof({Display(type)}), {groupText});";
         List<IMethodSymbol> methods = Methods(compilation, target).Where(method => method is { MethodKind: MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Public }).ToList();
         if(methods.Count == 1)
-            return $"context.Expose(typeof({Display(methods[0].ContainingType)}), {groupText}, {Literal(methods[0].Name)});";
+            return $"services.Expose(typeof({Display(methods[0].ContainingType)}), {groupText}, {Literal(methods[0].Name)});";
         output.ReportDiagnostic(Diagnostic.Create(noTarget, Location.None, target, path));
         return null;
     }
@@ -236,12 +236,12 @@ public sealed class AppHostGenerator: IIncrementalGenerator
         if(compilation.GetTypeByMetadataName(name.Trim()) is { TypeKind: TypeKind.Class, IsAbstract: false } type
             && type.AllInterfaces.Any(i => i.ToDisplayString() == "ABox.AppHost.IOperationProvider"))
         {
-            return $"context.AddProvider<{Display(type)}>();";
+            return $"services.AddProvider<{Display(type)}>();";
         }
         if(Methods(compilation, name).FirstOrDefault(m => m is { IsStatic: true, IsGenericMethod: false, Parameters.Length: 0 }
             && m.ReturnType.ToDisplayString() == ProviderResult) is { } method)
         {
-            return $"context.AddProvider({Display(method.ContainingType)}.{method.Name});";
+            return $"services.AddProvider({Display(method.ContainingType)}.{method.Name});";
         }
         output.ReportDiagnostic(Diagnostic.Create(noProvider, Location.None, name, path));
         return null;

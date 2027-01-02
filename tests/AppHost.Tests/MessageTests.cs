@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using ABox.AppHost.Hosts;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ABox.AppHost.Tests;
 
@@ -26,6 +27,18 @@ public class MessageTests
         await using ProbeApp app = ProbeApp.On(new LocalHost()).Create();
 
         IMessageResult result = await app.SendAsync(Operation.Of(name, ("name", "bo")));
+
+        Assert.That(result.Value, Is.EqualTo(new Pong("pong bo")));
+    }
+
+    [Test]
+    public async Task The_message_keys_of_the_app_name_the_operations()
+    {
+        await using ProbeApp app = ProbeApp.On(new LocalHost())
+            .UseRoot(Roots.Tests().Configure(services => services.AddSingleton<MessageKeys, ProbeKeys>()))
+            .Create();
+
+        IMessageResult result = await app.SendAsync(Operation.Of("probe/ping", ("name", "bo")));
 
         Assert.That(result.Value, Is.EqualTo(new Pong("pong bo")));
     }
@@ -66,5 +79,13 @@ public class MessageTests
 
         Assert.That((await pong.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("text").GetString(), Is.EqualTo("pong bo"));
         Assert.That(missing.StatusCode, Is.EqualTo(System.Net.HttpStatusCode.BadRequest), await missing.Content.ReadAsStringAsync());
+    }
+
+    public sealed class ProbeKeys: MessageKeys
+    {
+        protected override string KeyOf(Type message)
+        {
+            return $"probe/{NameOf(message)}";
+        }
     }
 }

@@ -10,7 +10,7 @@ internal static class AppContainer
     public static IServiceProvider Build(IServiceCollection installed, ContainerBridge bridge)
     {
         return new CompositionRoot()
-            .Configure(context => context.Services.Add(installed))
+            .Configure(services => services.Add(installed))
             .Build(bridge)
             .Services;
     }

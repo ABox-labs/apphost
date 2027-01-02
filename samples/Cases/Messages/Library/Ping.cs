@@ -5,10 +5,8 @@ using ABox.Messages.Messages;
 
 namespace PingPong.Features.Rally.Slices.Ping;
 
-public sealed record Ping(string Player): Command<Pong>
-{
-    public override string Key => "rally/ping";
-}
+[MessageKey("rally/ping")]
+public sealed record Ping(string Player): Command<Pong>;
 
 public sealed record Pong(string Text);
 

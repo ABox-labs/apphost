@@ -3,6 +3,7 @@ using ABox.Messages.Envelopes;
 using ABox.Messages.Envelopes.Results;
 using ABox.Messages.Handlers;
 using ABox.Messages.Messages;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lib;
 
@@ -28,5 +29,5 @@ public static class Operations {
 }
 
 public sealed class LibInstaller: Installer {
-    protected override void Install(InstallContext context) => context.Single(new Words("Hello"));
+    protected override void Install(IServiceCollection services) => services.AddSingleton(new Words("Hello"));
 }

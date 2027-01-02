@@ -59,14 +59,14 @@ public static IReadOnlyDictionary<string, Delegate> All() => new Dictionary<stri
 
 A parameter of a service type comes from the scope, a `CancellationToken` is the cancel of the call, and each other parameter is an operation value.
 
-An app that uses AppHost can name a class that implements `IOperationProvider`. In an installer and in `Configure` of the root, the context adds operations:
+An app that uses AppHost can name a class that implements `IOperationProvider`. In an installer and in `Configure` of the root, extensions of `IServiceCollection` add operations:
 
 ```csharp
 public sealed class ShopInstaller: Installer {
-    protected override void Install(InstallContext context) {
-        context.AddProvider<ShopOperations>();
-        context.Expose<Prices>("price");
-        context.AddOperation("shop/open", () => true);
+    protected override void Install(IServiceCollection services) {
+        services.AddProvider<ShopOperations>();
+        services.Expose<Prices>("price");
+        services.AddOperation("shop/open", () => true);
     }
 }
 ```
@@ -89,22 +89,22 @@ public sealed class PingHandler: Handler<Ping, Pong> { ... }
 
 ## Name and group
 
-The name of a command is its `Key` from `ABox.Messages`. The default key is the last part of the namespace and the name of the type without `Command`. Override it to give the command a fixed name:
+The name of a command is its key from the service `MessageKeys` of `ABox.Messages`. The default key is the last part of the namespace and the name of the type without `Command`. Use `[MessageKey]` to give the command a fixed name:
 
 ```csharp
 public sealed record Buy(int Count): Command<Receipt>;          // Shop.Orders.Buy: orders/buy
 
-public sealed record Ping(string Player): Command<Pong>         // rally/ping
-{
-    public override string Key => "rally/ping";
-}
+[MessageKey("rally/ping")]
+public sealed record Ping(string Player): Command<Pong>;        // rally/ping
 ```
+
+To change the keys of all commands, derive from `MessageKeys` and register it: `services.AddSingleton<MessageKeys, ShopKeys>()`.
 
 The name of a method is the method name without `Async`.
 
 | Source | Group, the first match wins |
 |---|---|
-| Command | The part of the `Key` before the `/` |
+| Command | The part of the key before the `/` |
 | Method | The group in the manifest, `[Operations("group")]`, none |
 | Provider | The name that it gives: `stock/count` |
 
@@ -166,13 +166,13 @@ A VSA app can compose in the AppHost container (one container, one bus). It can 
 
 ```csharp
 // The app container: the shared libraries only, no AppHost code
-services.AddSerializer(new TypesOf(new TypeScope([assembly], [rootNamespace], [])));
-services.AddBus();
+services.AddTypeScan(new TypeScope([assembly], [rootNamespace], []));
+services.Install<MessagesInstaller>().Install<SerializationInstaller>();
 var inner = services.BuildServiceProvider();
 
 // Program.cs
 return await new AppBuilder<DefaultApp>()
-    .UseRoot(new CompositionRoot().Configure(context => context.AddGateway(inner)))
+    .UseRoot(new CompositionRoot().Configure(services => services.AddGateway(inner)))
     .Create(args);
 ```
 

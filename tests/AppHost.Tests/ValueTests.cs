@@ -81,7 +81,7 @@ public class ValueTests
     {
         WebHost host = new WebHost();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(host)
-            .UseRoot(Roots.Tests().Configure(context => context.AddOperation("x/default", (string text = "none") => text))).Create(["--urls", "http://127.0.0.1:0"]);
+            .UseRoot(Roots.Tests().Configure(services => services.AddOperation("x/default", (string text = "none") => text))).Create(["--urls", "http://127.0.0.1:0"]);
         using TcpClient client = new TcpClient();
         await client.ConnectAsync("127.0.0.1", new Uri(host.Urls[0]).Port);
         string request = $"POST /api/x/default HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{header}\r\n{body}";
@@ -97,7 +97,7 @@ public class ValueTests
     {
         return new AppBuilder<DefaultApp>().UseHost(host)
             .UseRoot(Roots.Tests()
-                .Configure(context => context.AddOperation("x/echo", (string text) => text))
-                .Configure(context => context.AddOperation("x/sum", (int[] numbers) => numbers.Sum())));
+                .Configure(services => services.AddOperation("x/echo", (string text) => text))
+                .Configure(services => services.AddOperation("x/sum", (int[] numbers) => numbers.Sum())));
     }
 }

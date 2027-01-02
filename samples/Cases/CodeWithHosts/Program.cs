@@ -1,13 +1,14 @@
 using ABox.AppHost;
 using ABox.Composition.Installers;
+using Microsoft.Extensions.DependencyInjection;
 
 return await AppBuilder.Create(args);
 
 internal sealed class GreetingsInstaller: Installer
 {
-    protected override void Install(InstallContext context)
+    protected override void Install(IServiceCollection services)
     {
-        context.AddProvider<Greetings>();
+        services.AddProvider<Greetings>();
     }
 }
 

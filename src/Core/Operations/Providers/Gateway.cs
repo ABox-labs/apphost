@@ -30,6 +30,6 @@ internal sealed class Gateway: IOperationProvider
     {
         return app.GetService<T>() ?? throw new InvalidOperationException(
             $"The gateway needs {typeof(T).Name} in the container of the app. "
-            + "Register the type scan (AddTypeScan), the serializer (AddSerializer) and the bus (AddBus) there.");
+            + "Register the type scan (AddTypeScan), then SerializationInstaller and MessagesInstaller (Install) there.");
     }
 }

@@ -122,7 +122,7 @@ return await new AppBuilder<ShopApp>()
     .UseRoot(new CompositionRoot()
         .Detect()                                                  // finds the installers
         .Without<DemoInstaller>()                                  // leaves an installer out
-        .Configure(context => context.Single<Clock, FakeClock>())) // replaces a service
+        .Configure(services => services.AddSingleton<Clock, FakeClock>())) // replaces a service
     .UseContainer(new AutofacBridge())
     .Create(args);
 ```

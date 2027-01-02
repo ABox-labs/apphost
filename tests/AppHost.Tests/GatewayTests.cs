@@ -1,9 +1,11 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using ABox.AppHost.Hosts;
+using ABox.Composition.Installers;
 using ABox.Messages;
 using ABox.Messages.Behaviours.Hooks;
 using ABox.Serialization;
+using ABox.Types;
 using ABox.Types.Scan;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,7 +21,7 @@ public class GatewayTests
     {
         using ServiceProvider inner = EncapsulatedApp();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
-            .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
+            .UseRoot(Roots.Tests().Configure(services => services.AddGateway(inner)))
             .Create();
 
         Result<Pong> typed = await app.SendAsync(new Ping("ann"));
@@ -37,7 +39,7 @@ public class GatewayTests
         StringWriter output = new StringWriter();
 
         int exit = await new AppBuilder<DefaultApp>().UseHost(new ConsoleHost(output, new StringWriter()))
-            .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
+            .UseRoot(Roots.Tests().Configure(services => services.AddGateway(inner)))
             .Create(["ping", "--name", "bo"]).Completion.WaitAsync(wait);
 
         Assert.That(exit, Is.EqualTo(0));
@@ -49,7 +51,7 @@ public class GatewayTests
     {
         using ServiceProvider inner = EncapsulatedApp();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
-            .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
+            .UseRoot(Roots.Tests().Configure(services => services.AddGateway(inner)))
             .Create();
 
         IMessageResult result = await app.SendAsync(Operation.Of("nope"));
@@ -66,8 +68,8 @@ public class GatewayTests
         SwapTests.Seen seen = new SwapTests.Seen();
         await using ProbeApp app = ProbeApp.On(new LocalHost())
             .UseRoot(Roots.Calculator()
-                .Configure(context => context.Services.AddSingleton(seen))
-                .Configure(context => context.AddGateway(inner)))
+                .Configure(services => services.AddSingleton(seen))
+                .Configure(services => services.AddGateway(inner)))
             .Create();
 
         IMessageResult sum = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
@@ -84,7 +86,7 @@ public class GatewayTests
     {
         using ServiceProvider inner = EncapsulatedApp();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(new LocalHost())
-            .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
+            .UseRoot(Roots.Tests().Configure(services => services.AddGateway(inner)))
             .Create();
 
         Result<Pong> result = await app.SendAsync(new Ping("boom"));
@@ -98,7 +100,7 @@ public class GatewayTests
         using ServiceProvider inner = EncapsulatedApp();
         WebHost host = new WebHost();
         await using DefaultApp app = new AppBuilder<DefaultApp>().UseHost(host)
-            .UseRoot(Roots.Tests().Configure(context => context.AddGateway(inner)))
+            .UseRoot(Roots.Tests().Configure(services => services.AddGateway(inner)))
             .Create(["--urls", "http://127.0.0.1:0"]);
         using HttpClient http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
@@ -114,18 +116,17 @@ public class GatewayTests
         using ServiceProvider empty = new ServiceCollection().BuildServiceProvider();
 
         InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() =>
-            new AppBuilder<DefaultApp>().UseHost(new LocalHost()).UseRoot(Roots.Tests().Configure(context => context.AddGateway(empty))).Create());
+            new AppBuilder<DefaultApp>().UseHost(new LocalHost()).UseRoot(Roots.Tests().Configure(services => services.AddGateway(empty))).Create());
 
         Assert.That(error!.Message, Does.Contain("ISerializer"));
     }
 
     private static ServiceProvider EncapsulatedApp()
     {
-        TypesOf types = new TypesOf(new TypeScope([typeof(Ping).Assembly], [typeof(Ping).Namespace!], []));
         ServiceCollection services = new ServiceCollection();
         services.AddSingleton<InnerCalls>();
-        services.AddSerializer(types);
-        services.AddBus();
+        services.AddTypeScan(new TypeScope([typeof(Ping).Assembly], [typeof(Ping).Namespace!], []));
+        services.Install<MessagesInstaller>().Install<SerializationInstaller>();
         return services.BuildServiceProvider();
     }
 }
